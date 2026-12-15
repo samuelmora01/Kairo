@@ -106,15 +106,16 @@ function learnedWeights() {
   const imp = (h) => h.metrics[h.metrics.length - 1].impressions || 0;
   const all = rows.map(imp).sort((a, b) => a - b);
   const med = all[Math.floor(all.length / 2)] || 1;
-  const bucket = (key) => {
+  const bucketOf = (list, key) => {
     const g = {};
-    for (const h of rows) (g[key(h)] = g[key(h)] || []).push(imp(h));
+    for (const h of list) (g[key(h)] = g[key(h)] || []).push(imp(h));
     const res = {};
     for (const [k, v] of Object.entries(g)) if (v.length >= 3) { v.sort((a, b) => a - b); res[k] = Math.max(-15, Math.min(15, ((v[Math.floor(v.length / 2)] / med) - 1) * 20)); }
     return res;
   };
-  out.day = bucket((h) => localParts(new Date(h.published_at), tz).dow);
-  out.hour = bucket((h) => localParts(new Date(h.published_at), tz).hh);
+  out.day = bucketOf(rows, (h) => localParts(new Date(h.published_at), tz).dow);
+  const timed = rows.filter((h) => !h.time_unknown);
+  out.hour = timed.length >= 8 ? bucketOf(timed, (h) => localParts(new Date(h.published_at), tz).hh) : {};
   return out;
 }
 

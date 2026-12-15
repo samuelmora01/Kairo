@@ -192,7 +192,7 @@ const tools = [
   {
     name: 'linkedin_log_metrics',
     description: 'Save the numbers shown under a published post (LinkedIn does not give personal-profile analytics to self-serve apps, so the user reads them and you log them). Feeds the performance report and slot suggestions.',
-    inputSchema: obj({ post: { type: 'string', description: 'post URN, its numeric tail, or the local queue id' }, impressions: { type: 'number' }, reactions: { type: 'number' }, comments: { type: 'number' }, reposts: { type: 'number' }, saves: { type: 'number' }, profile_views: { type: 'number' }, followers_gained: { type: 'number' } }, ['post', 'impressions']),
+    inputSchema: obj({ post: { type: 'string', description: 'post URN, its numeric tail, or the local queue id' }, impressions: { type: 'number' }, engagements: { type: 'number', description: 'Total interactions, when only the total is known (LinkedIn analytics export)' }, reactions: { type: 'number' }, comments: { type: 'number' }, reposts: { type: 'number' }, saves: { type: 'number' }, profile_views: { type: 'number' }, followers_gained: { type: 'number' } }, ['post', 'impressions']),
     handler: async ({ post, ...m }) => { const it = store.logMetrics(post, m); return { saved: true, post: it.post_urn, metrics: it.metrics.at(-1) }; },
   },
   {

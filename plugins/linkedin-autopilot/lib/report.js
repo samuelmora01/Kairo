@@ -31,7 +31,9 @@ function performanceReport() {
     .map((h) => ({ h, m: latest(h) }))
     .filter((r) => r.m && typeof r.m.impressions === 'number')
     .map((r) => {
-      const eng = (r.m.reactions || 0) + (r.m.comments || 0) * 3 + (r.m.reposts || 0) * 2 + (r.m.saves || 0) * 3;
+      const detailed = ['reactions', 'comments', 'reposts', 'saves'].some((k) => typeof r.m[k] === 'number');
+      // LinkedIn's export only gives a total of interactions per post: use it when there is no breakdown.
+      const eng = detailed ? (r.m.reactions || 0) + (r.m.comments || 0) * 3 + (r.m.reposts || 0) * 2 + (r.m.saves || 0) * 3 : (r.m.engagements || 0);
       return { ...r, rate: r.m.impressions ? Math.round((eng / r.m.impressions) * 10000) / 100 : 0 };
     });
 
@@ -49,13 +51,13 @@ function performanceReport() {
     median_impressions: median(rows.map((r) => r.m.impressions)),
     by_format: group(rows, (r) => r.h.format),
     by_weekday: group(dated, (r) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d(r).getDay()]),
-    by_hour_local: group(dated, (r) => String(d(r).getHours()).padStart(2, '0') + ':00'),
+    by_hour_local: group(dated.filter((r) => !r.h.time_unknown), (r) => String(d(r).getHours()).padStart(2, '0') + ':00'),
     by_length: group(rows, len),
     by_tag: group(rows.flatMap((r) => (r.h.tags || []).map((t) => ({ ...r, tag: t }))), (r) => r.tag),
     top_hooks: top.slice(0, 5).map((r) => ({ impressions: r.m.impressions, rate: r.rate, hook: r.h.hook, url: r.h.url })),
     worst_hooks: top.slice(-3).reverse().map((r) => ({ impressions: r.m.impressions, rate: r.rate, hook: r.h.hook })),
     lessons: store.loadLessons().map((l) => `[${l.kind}] ${l.text}`),
-    note: 'engagement rate = (reactions + 3×comments + 2×reposts + 3×saves) / impressions. Groups with 1-2 posts are anecdotes, not trends.',
+    note: 'engagement rate = total interactions / impressions when only LinkedIn\'s export total is known, otherwise (reactions + 3×comments + 2×reposts + 3×saves) / impressions. Groups with 1-2 posts are anecdotes, not trends.',
   };
 }
 

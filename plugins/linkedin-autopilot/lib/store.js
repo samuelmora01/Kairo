@@ -153,7 +153,7 @@ function removeLesson(id) {
 }
 
 /** A past post the user shares by hand (pasted text, screenshots, another chat). */
-function addPastPost({ text, published_at, url, format = 'text', tags = [], metrics, notes }) {
+function addPastPost({ text, published_at, url, format = 'text', tags = [], metrics, notes, time_unknown }) {
   if (!text || text.trim().length < 20) throw new Error('text is required (the full post).');
   const h = loadHistory();
   const norm = (x) => String(x).replace(/\s+/g, ' ').trim();
@@ -161,7 +161,7 @@ function addPastPost({ text, published_at, url, format = 'text', tags = [], metr
   const when = published_at ? new Date(published_at) : null;
   if (when && Number.isNaN(when.getTime())) throw new Error(`Invalid published_at: ${published_at}`);
   const m = metrics && Object.keys(metrics).length ? [{ at: new Date().toISOString(), ...metrics }] : [];
-  const entry = { imported: true, local_id: 'past-' + crypto.randomUUID().slice(0, 6), published_at: when ? when.toISOString() : null, url: url || null, text: text.trim(), format, tags, hook: text.split('\n').find((l) => l.trim()), metrics: m, ...(notes ? { notes } : {}) };
+  const entry = { imported: true, local_id: 'past-' + crypto.randomUUID().slice(0, 6), published_at: when ? when.toISOString() : null, url: url || null, text: text.trim(), format, tags, hook: text.split('\n').find((l) => l.trim()), metrics: m, ...(notes ? { notes } : {}), ...(time_unknown || (published_at && !/T\d/.test(published_at)) ? { time_unknown: true } : {}) };
   h.push(entry);
   writeJson('history.json', h);
   return entry;

@@ -8,7 +8,7 @@
 const fs = require('fs');
 const store = require('./store');
 
-const METRIC_KEYS = ['impressions', 'reactions', 'comments', 'reposts', 'saves', 'profile_views', 'followers_gained'];
+const METRIC_KEYS = ['impressions', 'engagements', 'reactions', 'comments', 'reposts', 'saves', 'profile_views', 'followers_gained'];
 
 function importTraining(p) {
   let pack;
