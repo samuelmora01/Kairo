@@ -26,7 +26,9 @@ claude plugin marketplace add samuelmora01/linkedin-autopilot
 claude plugin install linkedin-autopilot@linkedin-autopilot
 ```
 
-Necesitas Node.js 18 o superior y Claude Code (terminal o app de escritorio).
+Necesitas Node.js 18 o superior y Claude Code (terminal, app de escritorio o extensión de VS Code).
+
+**Extensión de VS Code:** escribe `/plugins` en el cuadro de Claude. En la pestaña **Marketplaces** añade `samuelmora01/linkedin-autopilot` y después instala **linkedin-autopilot** desde la pestaña **Plugins**. El Client ID y el Secret se ponen con el engranaje **Configure options** del plugin, en lugar de `/plugin configure`. Todo lo demás (`/linkedin-autopilot:setup`, conectar, publicar, carruseles, publicación automática) funciona desde el chat.
 
 ## Configuración (una vez, unos 5 minutos)
 
@@ -35,7 +37,7 @@ Ejecuta `/linkedin-autopilot:setup` y Claude te guía paso a paso:
 1. Crea una app gratis en <https://www.linkedin.com/developers/apps>. LinkedIn pide vincular una página de empresa; sirve cualquiera que administres.
 2. En **Products**, añade **Share on LinkedIn** y **Sign In with LinkedIn using OpenID Connect**. Los dos se aprueban al instante.
 3. En **Auth**, añade la URL de redirección `http://localhost:8765/callback`.
-4. Ejecuta `/plugin configure linkedin-autopilot@linkedin-autopilot` y pega el Client ID y el Client Secret. Se guardan en el almacén de credenciales de Claude Code, nunca en el chat. Después dile a Claude "conecta LinkedIn" y acepta en el navegador.
+4. Ejecuta `/plugin configure linkedin-autopilot@linkedin-autopilot` (en VS Code: `/plugins` → engranaje **Configure options** del plugin) y pega el Client ID y el Client Secret. Se guardan en el almacén de credenciales de Claude Code, nunca en el chat. Después dile a Claude "conecta LinkedIn" y acepta en el navegador.
 5. Opcional: importa tus posts antiguos para que Claude aprenda tu voz.
 6. Activa la publicación automática (cron en macOS/Linux, Programador de tareas en Windows).
 

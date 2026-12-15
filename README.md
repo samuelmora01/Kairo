@@ -30,7 +30,9 @@ claude plugin marketplace add samuelmora01/linkedin-autopilot
 claude plugin install linkedin-autopilot@linkedin-autopilot
 ```
 
-You need Node.js 18 or later and Claude Code (terminal or desktop app).
+You need Node.js 18 or later and Claude Code (terminal, desktop app or the VS Code extension).
+
+**VS Code extension:** type `/plugins` in the Claude prompt box. On the **Marketplaces** tab add `samuelmora01/linkedin-autopilot`, then install **linkedin-autopilot** from the **Plugins** tab. Set the Client ID and Secret with the plugin's **Configure options** gear instead of `/plugin configure`. Everything else (`/linkedin-autopilot:setup`, connecting, publishing, carousels, the scheduler) works from the chat panel.
 
 ## Set up (once, about 5 minutes)
 

@@ -24,9 +24,9 @@ Both are approved instantly for self-serve apps.
 Tab **Auth** → *OAuth 2.0 settings* → **Authorized redirect URLs** → add exactly `http://localhost:8765/callback` and save. Keep this tab open: it shows the **Client ID** and **Client Secret**.
 
 ## 4. Log in
-Option A (inside Claude Code, recommended): the user runs `/plugin configure linkedin-autopilot@linkedin-autopilot`, pastes Client ID and Client Secret there, then runs `/reload-plugins`. Then call `linkedin_connect`, show the URL, wait for them to approve in the browser, and call `linkedin_status` to confirm.
+Option A (inside Claude Code, recommended): the user runs `/plugin configure linkedin-autopilot@linkedin-autopilot` — in the **VS Code extension**: type `/plugins`, find linkedin-autopilot and click its **Configure options** gear (or More actions → Configure options) — pastes Client ID and Client Secret there, then runs `/reload-plugins` (or reopens the chat). Then call `linkedin_connect`, show the URL, wait for them to approve in the browser, and call `linkedin_status` to confirm.
 
-Option B (terminal): the user runs in their own terminal
+Option B (terminal; the VS Code extension does not put a `linkedin-autopilot`/`claude` command in the terminal, so use `node <plugin folder>/cli.js` there): the user runs in their own terminal
 ```
 linkedin-autopilot auth --client-id THEIR_ID --client-secret THEIR_SECRET
 ```
