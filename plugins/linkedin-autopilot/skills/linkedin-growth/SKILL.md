@@ -1,0 +1,63 @@
+---
+name: linkedin-growth
+description: Playbook for writing LinkedIn posts that earn impressions and reach on a personal profile — hooks, formats, length, hashtags, links, timing, first-hour engagement and what the feed ranking rewards or punishes. Use whenever you write, review, rewrite or plan LinkedIn posts, or the user asks how to get more views, reach or followers on LinkedIn.
+---
+
+# LinkedIn growth playbook
+
+Write in the user's language and voice (see `~/.linkedin-autopilot/profile.md` if it exists). The goal is **impressions that come from genuine attention**: LinkedIn's feed ranks posts by predicted *dwell time*, *meaningful comments* and *relevance to the author's expertise*. Tricks that fake engagement get demoted.
+
+## What the ranking rewards (2025-2026 consensus)
+1. **Dwell time.** People stop and read for a while → wider distribution. Readable, skimmable, substantive posts and document carousels do best.
+2. **Real comments, early.** Several multi-sentence comments in the first 60-90 minutes matter more than many one-word ones. Replies from the author keep the thread alive.
+3. **Topical authority.** The feed matches the post to what the author is known for (headline, past posts, profile). Stay on 2-3 content pillars. Off-topic viral bait reaches fewer of the right people.
+4. **Saves and reposts with commentary.** Frameworks, checklists, templates and numbers get saved.
+
+## What hurts reach
+- **External links in the post body**: publish without the link and put it in `first_comment`.
+- **Engagement bait**: "comment YES if…", "like if you agree", tag-chains, reaction polls. These get demoted.
+- **Tagging people who will not engage**: tag at most 1-3 people who actually appear in the story.
+- **Too many hashtags**: use 0-3 specific ones. They barely matter for reach.
+- **Posting twice within ~18-24 h**: the new post cannibalises the previous one.
+- **Walls of text, corporate tone, AI-sounding filler** ("In today's fast-paced world", "Let's dive in", "game-changer", em-dash overload, emoji bullet lists on every line).
+
+## Anatomy of a high-reach text post
+1. **Hook — lines 1-2, under ~140 characters** (that is what shows before "…more" on mobile). It must create a gap the reader wants closed. Patterns:
+   - Specific result + timeframe: "I got 47 interviews in 30 days without applying to a single job."
+   - Contrarian: "Stop posting every day on LinkedIn. Here's why."
+   - Confession/mistake: "I lost my biggest client last year. It was my fault."
+   - Number list promise: "7 things I wish I knew before managing a team:"
+   - Tension: "My manager said no. Six months later she asked me to lead it."
+2. **Re-hook (line 3):** one short line that rewards the click ("Here's what actually happened:").
+3. **Body:** short lines (1-2 sentences), blank line between blocks, concrete details (names of tools, numbers, dates, dialogue). One idea per post. A personal story plus a lesson beats generic advice.
+4. **Takeaway:** the one thing to remember, ideally reusable (a rule, a framework, a checklist).
+5. **Close:** a *specific* question that is easy to answer with an opinion or experience ("Which of these would you cut first?"). Not "Thoughts?".
+6. **Length:** ~900-1,600 characters for text posts. Max 3,000.
+
+## Formats, by typical reach
+| Format | When | Notes |
+|---|---|---|
+| **Document carousel (PDF)** | Frameworks, step-by-step, lists, before/after | Highest dwell. 6-12 slides, 1 idea per slide, big text, slide 1 = hook, last slide = CTA. Use `document`. |
+| **Text only** | Stories, opinions, lessons | Cheapest to produce, reliable. |
+| **Single image / photo of you** | Behind the scenes, events, milestones | Real photos beat stock. Always give `alt_texts`. |
+| **Poll** | Occasionally, to start a debate | High impressions, shallow engagement. Max 1 per 2 weeks; explain your take in the text. |
+| **Link post** | Avoid | Put the link in `first_comment`. |
+
+## Cadence & timing
+- **3-5 posts per week**, at most 1 per day, consistently. Consistency beats bursts.
+- Starting slots (the user's timezone), then let `linkedin_performance_report` decide: Tue-Thu 07:30-09:00, 12:00-13:00; Mon/Fri morning as secondary. Avoid weekends unless the audience is creators/founders.
+- Weekly mix (4 posts): 1 story/lesson, 1 how-to/framework (carousel if possible), 1 opinion/contrarian, 1 proof (result, case, behind the scenes).
+
+## The first 60 minutes (tell the user, every time)
+- Be online when it publishes. Reply to every comment with more than "thanks" (a question back keeps the thread going).
+- Before and after posting, leave 5-10 thoughtful comments (2+ sentences, adds something) on posts by bigger creators in the same niche: this is the fastest way to get profile visits from new people.
+- Don't edit the post in the first hour except for typos.
+
+## Profile (one-time, multiplies everything)
+Headline = who you help + how + proof. Banner with the same promise. Featured section with the best post or carousel. "Creator mode"-style topics aligned with the pillars.
+
+## Before publishing — checklist
+Run `linkedin_check_post` and fix its warnings. Then verify: hook < 140 chars and specific · one idea · short lines · concrete details/numbers · no link in body · ≤3 hashtags · specific closing question · sounds like a human (the user), not a brochure.
+
+## Learning loop
+After 48-72 h ask the user for impressions, reactions, comments, reposts (and saves if visible) and store them with `linkedin_log_metrics`. Every week, run `linkedin_performance_report` and double down on the formats, hooks, days and pillars with the highest *median* impressions. With fewer than ~10 posts, treat differences as noise.
