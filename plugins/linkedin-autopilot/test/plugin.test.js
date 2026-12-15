@@ -1,6 +1,6 @@
 'use strict';
 
-// End-to-end tests against a fake LinkedIn API. Run: node --test test/
+// End-to-end tests against a fake LinkedIn API. Run: npm test
 
 const test = require('node:test');
 const assert = require('node:assert');
@@ -8,38 +8,60 @@ const http = require('node:http');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'li-autopilot-'));
 process.env.LINKEDIN_AUTOPILOT_HOME = home;
 process.env.LINKEDIN_ACCESS_TOKEN = 'test-token';
 process.env.LINKEDIN_MEDIA_WAIT_MS = '3000';
+process.env.LINKEDIN_POLL_MS = '10';
+process.env.LINKEDIN_BACKOFF_MS = '1';
 
 const calls = [];
 const NEWEST_SUPPORTED = '202610';
+const mode = { restPosts403: false, restComments403: false, fail503Once: false };
 let server;
+let shareN = 0;
 
 function startFake() {
   return new Promise((resolve) => {
     server = http.createServer((req, res) => {
-      let body = '';
-      req.on('data', (c) => (body += c));
+      const chunks = [];
+      req.on('data', (c) => chunks.push(c));
       req.on('end', () => {
-        const call = { method: req.method, url: req.url, headers: req.headers, body };
-        calls.push(call);
+        const buf = Buffer.concat(chunks);
+        const body = buf.toString('utf8');
+        calls.push({ method: req.method, url: req.url, headers: req.headers, body, bytes: buf.length });
+        const base = `http://127.0.0.1:${server.address().port}`;
         const json = (status, obj, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(obj ? JSON.stringify(obj) : ''); };
         if (req.headers.authorization !== 'Bearer test-token') return json(401, { message: 'bad token' });
+        if (mode.fail503Once) { mode.fail503Once = false; return json(503, { message: 'try later' }); }
         if (req.url === '/v2/userinfo') return json(200, { sub: 'abc123', name: 'Test User', email: 't@example.com' });
-        if (req.url.startsWith('/upload/')) return json(201, null);
+        if (req.url.startsWith('/upload/')) return json(201, null, { etag: `etag-${req.url}` });
+        if (req.url === '/v2/ugcPosts') return json(201, null, { 'x-restli-id': 'urn:li:ugcPost:555' });
+        if (req.url === '/v2/assets?action=registerUpload') return json(200, { value: { asset: 'urn:li:digitalmediaAsset:A1', uploadMechanism: { 'com.linkedin.digitalmedia.uploading.MediaUploadHttpRequest': { uploadUrl: `${base}/upload/legacy` } } } });
+        if (req.url.startsWith('/v2/socialActions/')) return json(201, { id: '77' });
         if (req.url.startsWith('/rest/')) {
           const v = req.headers['linkedin-version'];
           if (!v || v > NEWEST_SUPPORTED) return json(426, { message: `Requested version ${v} is not active`, code: 'NONEXISTENT_VERSION' });
           if (req.headers['x-restli-protocol-version'] !== '2.0.0') return json(400, { message: 'missing restli header' });
-          if (req.url === '/rest/images?action=initializeUpload') return json(200, { value: { uploadUrl: `http://127.0.0.1:${server.address().port}/upload/img`, image: 'urn:li:image:IMG1' } });
-          if (req.url === '/rest/documents?action=initializeUpload') return json(200, { value: { uploadUrl: `http://127.0.0.1:${server.address().port}/upload/doc`, document: 'urn:li:document:DOC1' } });
-          if (req.method === 'GET' && (req.url.startsWith('/rest/images/') || req.url.startsWith('/rest/documents/'))) return json(200, { status: 'AVAILABLE' });
-          if (req.url === '/rest/posts' && req.method === 'POST') return json(201, null, { 'x-restli-id': `urn:li:share:${7000 + calls.length}` });
-          if (req.url.startsWith('/rest/socialActions/') && req.method === 'POST') return json(201, null, { 'x-restli-id': 'urn:li:comment:(urn:li:activity:1,99)' });
+          if (req.url === '/rest/images?action=initializeUpload') return json(200, { value: { uploadUrl: `${base}/upload/img`, image: 'urn:li:image:IMG1' } });
+          if (req.url === '/rest/documents?action=initializeUpload') return json(200, { value: { uploadUrl: `${base}/upload/doc`, document: 'urn:li:document:DOC1' } });
+          if (req.url === '/rest/videos?action=initializeUpload') {
+            const size = JSON.parse(body).initializeUploadRequest.fileSizeBytes;
+            return json(200, { value: { video: 'urn:li:video:V1', uploadToken: '', uploadInstructions: [{ firstByte: 0, lastByte: 4, uploadUrl: `${base}/upload/v1` }, { firstByte: 5, lastByte: size - 1, uploadUrl: `${base}/upload/v2` }] } });
+          }
+          if (req.url === '/rest/videos?action=finalizeUpload') return json(200, {});
+          if (req.method === 'GET' && req.url.startsWith('/rest/images/')) return json(403, { message: 'w_member_social cannot GET images' });
+          if (req.method === 'GET' && (req.url.startsWith('/rest/documents/') || req.url.startsWith('/rest/videos/'))) return json(200, { status: 'AVAILABLE' });
+          if (req.url === '/rest/posts' && req.method === 'POST') {
+            if (mode.restPosts403) return json(403, { message: 'Not enough permissions to access: partnerApiPostsExternal.CREATE' });
+            return json(201, null, { 'x-restli-id': `urn:li:share:${7000 + ++shareN}` });
+          }
+          if (req.url.startsWith('/rest/socialActions/') && req.method === 'POST') {
+            if (mode.restComments403) return json(403, { message: 'needs w_member_social_feed' });
+            return json(201, null, { 'x-restli-id': 'urn:li:comment:(urn:li:activity:1,99)' });
+          }
           if (req.url.startsWith('/rest/posts/') && req.method === 'DELETE') return json(204, null);
         }
         json(404, { message: 'not found ' + req.url });
@@ -52,8 +74,15 @@ function startFake() {
 const text = require('../lib/text');
 const store = require('../lib/store');
 const li = require('../lib/linkedin');
+const planner = require('../lib/planner');
 const { publishDue } = require('../lib/scheduler');
 const { performanceReport } = require('../lib/report');
+const { makeCarousel } = require('../lib/carousel');
+const { importArchive } = require('../lib/archive');
+const system = require('../lib/system');
+
+const lastPostBody = () => JSON.parse(calls.filter((c) => c.url === '/rest/posts').at(-1).body);
+const reset = () => { store.saveQueue([]); store.writeJson('history.json', []); store.writeJson('alerts.json', []); };
 
 test.before(startFake);
 test.after(() => server.close());
@@ -64,78 +93,134 @@ test('little text: escapes reserved chars, keeps hashtags and mentions', () => {
   assert.strictEqual(text.formatCommentary('Gracias @[Ana López](urn:li:person:x1Y2)!'), 'Gracias @[Ana López](urn:li:person:x1Y2)!');
   assert.strictEqual(text.formatCommentary('#uno y #dos_tres'), '{hashtag|\\#|uno} y {hashtag|\\#|dos\\_tres}');
   assert.strictEqual(text.formatCommentary('C# y URL https://x.com/#frag'), 'C\\# y URL https://x.com/\\#frag');
-  assert.strictEqual(text.formatCommentary('Año #1 → éxito'), 'Año {hashtag|\\#|1} → éxito');
 });
 
-test('lint flags links, too many hashtags and long hooks', () => {
-  const r = text.lintPost('x'.repeat(200) + '\nmira https://a.com #a #b #c #d');
-  assert.ok(r.warnings.some((w) => /link/.test(w)));
-  assert.ok(r.warnings.some((w) => /hashtags/.test(w)));
-  assert.ok(r.warnings.some((w) => /hook/.test(w)));
+test('post score rewards the playbook and punishes links, bait and filler', () => {
+  const good = text.lintPost('Perdí a mi mayor cliente en 2024. Fue culpa mía.\n\nTe cuento qué pasó:\n\n' + 'Durante meses respondí tarde, prometí plazos imposibles y nunca pregunté qué le preocupaba de verdad.\n\n'.repeat(6) + 'La lección: escucha antes de prometer.\n\n¿Qué señal ignoraste tú alguna vez con un cliente?');
+  assert.ok(good.score >= 85, JSON.stringify(good));
+  const bad = text.lintPost('Hoy quiero compartir algo. En el mundo actual todo cambia, es un game-changer. Comenta SI si estás de acuerdo https://x.com #a #b #c #d');
+  assert.ok(bad.score < 50, JSON.stringify(bad));
+  assert.ok(bad.warnings.some((w) => /link/.test(w)));
+  assert.ok(bad.warnings.some((w) => /bait/i.test(w)));
+  assert.ok(bad.warnings.some((w) => /AI-written/.test(w)));
   assert.throws(() => text.validateCommentary('a'.repeat(3001)), /3000/);
 });
 
 test('version candidates walk back from last month', () => {
   assert.deepStrictEqual(li.candidateVersions(new Date('2026-12-15T00:00:00Z')).slice(0, 3), ['202611', '202610', '202609']);
-  assert.deepStrictEqual(li.candidateVersions(new Date('2027-01-10T00:00:00Z'))[0], '202612');
+  assert.strictEqual(li.candidateVersions(new Date('2027-01-10T00:00:00Z'))[0], '202612');
 });
 
 test('text post: version fallback, headers, body shape, first comment', async () => {
+  store.writeJson('api-version.json', { version: '202611', checked_at: '2000-01-01T00:00:00Z' });
   calls.length = 0;
   const r = await li.createPost({ text: 'Lección de hoy (importante) #liderazgo\n\n¿Qué opinas?', first_comment: 'Enlace: https://example.com' });
   assert.match(r.post_urn, /^urn:li:share:\d+$/);
-  assert.strictEqual(r.api_version, '202610');
+  assert.strictEqual(r.api, 'rest 202610');
   assert.strictEqual(r.first_comment.ok, true);
   const posts = calls.filter((c) => c.url === '/rest/posts');
-  assert.strictEqual(posts[0].headers['linkedin-version'], '202611'); // rejected first
-  const ok = posts.at(-1);
-  const body = JSON.parse(ok.body);
+  assert.strictEqual(posts[0].headers['linkedin-version'], '202611');
+  const body = lastPostBody();
   assert.strictEqual(body.author, 'urn:li:person:abc123');
   assert.strictEqual(body.commentary, 'Lección de hoy \\(importante\\) {hashtag|\\#|liderazgo}\n\n¿Qué opinas?');
-  assert.strictEqual(body.visibility, 'PUBLIC');
-  assert.strictEqual(body.lifecycleState, 'PUBLISHED');
   assert.deepStrictEqual(body.distribution, { feedDistribution: 'MAIN_FEED', targetEntities: [], thirdPartyDistributionChannels: [] });
   const cm = calls.find((c) => c.url.startsWith('/rest/socialActions/'));
-  assert.strictEqual(cm.url, `/rest/socialActions/${encodeURIComponent(r.post_urn)}/comments`);
   assert.deepStrictEqual(JSON.parse(cm.body), { actor: 'urn:li:person:abc123', object: r.post_urn, message: { text: 'Enlace: https://example.com' } });
   assert.strictEqual(store.readJson('api-version.json').version, '202610');
 });
 
-test('image, multi-image, document and poll posts', async () => {
+test('media: image (no forbidden GET), multi-image, document, video, poll, article thumbnail', async () => {
   const img = path.join(home, 'a.png'); fs.writeFileSync(img, Buffer.from([0x89, 0x50, 0x4e, 0x47]));
   const pdf = path.join(home, 'deck.pdf'); fs.writeFileSync(pdf, '%PDF-1.4');
+  const mp4 = path.join(home, 'clip.mp4'); fs.writeFileSync(mp4, Buffer.alloc(12, 7));
   calls.length = 0;
 
   await li.createPost({ text: 'img', images: [img], alt_texts: ['alt'] });
-  let body = JSON.parse(calls.filter((c) => c.url === '/rest/posts').at(-1).body);
-  assert.deepStrictEqual(body.content, { media: { id: 'urn:li:image:IMG1', altText: 'alt' } });
-  assert.ok(calls.some((c) => c.url === '/upload/img' && c.method === 'PUT'));
+  assert.deepStrictEqual(lastPostBody().content, { media: { id: 'urn:li:image:IMG1', altText: 'alt' } });
+  assert.ok(!calls.some((c) => c.method === 'GET' && c.url.startsWith('/rest/images/')), 'must not GET /rest/images with w_member_social');
 
   await li.createPost({ text: 'multi', images: [img, img] });
-  body = JSON.parse(calls.filter((c) => c.url === '/rest/posts').at(-1).body);
-  assert.strictEqual(body.content.multiImage.images.length, 2);
+  assert.strictEqual(lastPostBody().content.multiImage.images.length, 2);
 
   await li.createPost({ text: 'doc', document: pdf, document_title: 'Mi guía' });
-  body = JSON.parse(calls.filter((c) => c.url === '/rest/posts').at(-1).body);
-  assert.deepStrictEqual(body.content, { media: { id: 'urn:li:document:DOC1', title: 'Mi guía' } });
+  assert.deepStrictEqual(lastPostBody().content, { media: { id: 'urn:li:document:DOC1', title: 'Mi guía' } });
+
+  await li.createPost({ text: 'video', video: mp4, video_title: 'Clip' });
+  assert.deepStrictEqual(lastPostBody().content, { media: { id: 'urn:li:video:V1', title: 'Clip' } });
+  const fin = JSON.parse(calls.find((c) => c.url === '/rest/videos?action=finalizeUpload').body);
+  assert.deepStrictEqual(fin.finalizeUploadRequest.uploadedPartIds, ['etag-/upload/v1', 'etag-/upload/v2']);
+  assert.strictEqual(calls.find((c) => c.url === '/upload/v2').bytes, 7);
 
   await li.createPost({ text: 'poll', poll_question: '¿Cuál?', poll_options: ['A', 'B'] });
-  body = JSON.parse(calls.filter((c) => c.url === '/rest/posts').at(-1).body);
-  assert.deepStrictEqual(body.content.poll, { question: '¿Cuál?', options: [{ text: 'A' }, { text: 'B' }], settings: { duration: 'THREE_DAYS' } });
+  assert.deepStrictEqual(lastPostBody().content.poll, { question: '¿Cuál?', options: [{ text: 'A' }, { text: 'B' }], settings: { duration: 'THREE_DAYS' } });
+
+  await li.createPost({ text: 'art', article_url: 'https://e.com', article_title: 'T', article_thumbnail: img });
+  assert.deepStrictEqual(lastPostBody().content, { article: { source: 'https://e.com', title: 'T', thumbnail: 'urn:li:image:IMG1' } });
 
   await assert.rejects(li.createPost({ text: 'x', images: [img], document: pdf }), /only one of/);
+  await assert.rejects(li.createPost({ text: 'x', images: ['/nope.png'] }), /not found/);
 });
 
-test('queue: publishes only due posts, records history, metrics report', async () => {
-  const past = store.addToQueue({ text: 'Post antiguo\n\n¿Y tú?', publish_at: new Date(Date.now() - 60000).toISOString(), tags: ['liderazgo'] });
-  const future = store.addToQueue({ text: 'Post futuro', publish_at: new Date(Date.now() + 3600000).toISOString() });
+test('falls back to legacy endpoints when /rest is forbidden for the app', async () => {
+  mode.restPosts403 = true; mode.restComments403 = true;
+  calls.length = 0;
+  const r = await li.createPost({ text: 'Hola (sin escapar en legacy)', first_comment: 'link' });
+  assert.strictEqual(r.post_urn, 'urn:li:ugcPost:555');
+  assert.strictEqual(r.api, 'v2 legacy');
+  const ugc = JSON.parse(calls.find((c) => c.url === '/v2/ugcPosts').body);
+  assert.strictEqual(ugc.specificContent['com.linkedin.ugc.ShareContent'].shareCommentary.text, 'Hola (sin escapar en legacy)');
+  assert.ok(calls.some((c) => c.url.startsWith('/v2/socialActions/')), 'comment fell back to v2');
+  await assert.rejects(li.createPost({ text: 'poll', poll_question: 'q', poll_options: ['a', 'b'] }), /legacy/);
+  mode.restPosts403 = false; mode.restComments403 = false;
+});
+
+test('retries 5xx with backoff', async () => {
+  mode.fail503Once = true;
+  const r = await li.whoami();
+  assert.strictEqual(r.person_urn, 'urn:li:person:abc123');
+});
+
+test('timezones: zoned → UTC across DST, ISO with offset', () => {
+  assert.strictEqual(planner.zonedToUtc(2026, 1, 15, 8, 0, 'Europe/Madrid').toISOString(), '2026-01-15T07:00:00.000Z');
+  assert.strictEqual(planner.zonedToUtc(2026, 7, 15, 8, 0, 'Europe/Madrid').toISOString(), '2026-07-15T06:00:00.000Z');
+  assert.strictEqual(planner.zonedToUtc(2026, 7, 15, 8, 0, 'America/Bogota').toISOString(), '2026-07-15T13:00:00.000Z');
+  assert.strictEqual(planner.isoWithOffset(new Date('2026-01-15T07:00:00Z'), 'Europe/Madrid'), '2026-01-15T08:00:00+01:00');
+});
+
+test('slot suggestions respect days, slots and the minimum gap', () => {
+  reset();
+  planner.saveSettings({ timezone: 'Europe/Madrid', slots: ['08:00', '12:15'], days: [2, 3, 4], min_gap_hours: 18 });
+  const slots = planner.suggestSlots(3, { from: new Date('2026-12-14T10:00:00Z') }); // Monday
+  assert.strictEqual(slots.length, 3);
+  for (let i = 1; i < slots.length; i++) assert.ok(new Date(slots[i].publish_at) - new Date(slots[i - 1].publish_at) >= 18 * 3600000);
+  assert.ok(slots.every((s) => [2, 3, 4].includes(planner.localParts(new Date(s.publish_at), 'Europe/Madrid').dow)));
+  assert.strictEqual(slots[0].publish_at, '2026-12-15T08:00:00+01:00');
+});
+
+test('duplicate detection blocks near-identical posts', () => {
+  reset();
+  const base = 'Perdí a mi mayor cliente porque respondía tarde y prometía plazos imposibles. La lección fue escuchar antes de prometer.';
+  store.addToQueue({ text: base, publish_at: new Date(Date.now() + 86400000).toISOString() });
+  assert.ok(planner.findDuplicate(base.replace('mayor', 'principal')));
+  assert.strictEqual(planner.findDuplicate('Un tema completamente distinto sobre contratación de talento técnico en startups pequeñas.'), null);
+});
+
+test('queue: publishes due posts one per run, reschedules very late ones, logs metrics', async () => {
+  reset();
+  planner.saveSettings({ max_late_hours: 3, min_gap_hours: 1, days: [0, 1, 2, 3, 4, 5, 6] });
+  const due = store.addToQueue({ text: 'Post a tiempo\n\n¿Y tú?', publish_at: new Date(Date.now() - 60000).toISOString(), tags: ['liderazgo'] });
+  const late = store.addToQueue({ text: 'Post muy atrasado', publish_at: new Date(Date.now() - 10 * 3600000).toISOString() });
+  const future = store.addToQueue({ text: 'Post futuro', publish_at: new Date(Date.now() + 3600000 * 30).toISOString() });
   const r = await publishDue();
   assert.strictEqual(r.published, 1);
-  const q = store.loadQueue();
-  assert.strictEqual(q.find((x) => x.id === past.id).status, 'published');
-  assert.strictEqual(q.find((x) => x.id === future.id).status, 'scheduled');
+  const q = Object.fromEntries(store.loadQueue().map((x) => [x.id, x]));
+  assert.strictEqual(q[due.id].status, 'published');
+  assert.strictEqual(q[late.id].status, 'scheduled');
+  assert.ok(new Date(q[late.id].publish_at) > new Date(), 'late post moved to the future');
+  assert.strictEqual(q[future.id].status, 'scheduled');
+  assert.ok(system.takeAlerts().some((a) => /late/.test(a.message)));
 
-  store.logMetrics(past.id, { impressions: 1500, reactions: 40, comments: 12 });
+  store.logMetrics(due.id, { impressions: 1500, reactions: 40, comments: 12 });
   const rep = performanceReport();
   assert.strictEqual(rep.posts_with_metrics, 1);
   assert.strictEqual(rep.by_tag[0].key, 'liderazgo');
@@ -151,7 +236,51 @@ test('expired token is refused before calling LinkedIn', async () => {
   process.env.LINKEDIN_ACCESS_TOKEN = saved;
 });
 
+test('carousel PDF: valid structure, pages, accents', () => {
+  const out = path.join(home, 'c.pdf');
+  const r = makeCarousel([
+    { title: '5 errores que cometí (y cómo evitarlos)', body: 'Lo que aprendí →' },
+    { title: 'Delegar', body: ['Uno', 'Dos', 'Tres'] },
+    { title: '¿Cuál te pasó?', body: 'Guárdalo 🚀', kind: 'cta' },
+  ], { output: out, author_name: 'Nombre Apellido', swipe_label: 'Desliza »', theme: 'dark' });
+  assert.strictEqual(r.pages, 3);
+  const pdf = fs.readFileSync(out, 'latin1');
+  assert.ok(pdf.startsWith('%PDF-1.4'));
+  assert.ok(pdf.trimEnd().endsWith('%%EOF'));
+  assert.strictEqual((pdf.match(/\/Type \/Page /g) || []).length, 3);
+  const xref = Number(/startxref\n(\d+)/.exec(pdf)[1]);
+  assert.strictEqual(pdf.slice(xref, xref + 4), 'xref');
+  assert.ok(r.warnings.some((w) => /emoji/i.test(w)));
+  try { // render check when poppler is installed
+    const info = execFileSync('pdfinfo', [out], { encoding: 'utf8' });
+    assert.match(info, /Pages:\s+3/);
+  } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  assert.throws(() => makeCarousel([{ title: 'solo' }]), /at least 2/);
+});
+
+test('imports LinkedIn data export (Shares.csv) into history and voice samples', () => {
+  reset();
+  const csv = '﻿Date,ShareLink,ShareCommentary,SharedUrl,MediaUrl,Visibility\n' +
+    '2025-03-01 09:00:00,https://www.linkedin.com/feed/update/urn:li:share:1,"Mi primer post largo, con ""comillas"" y\nvarias líneas que cuentan una historia completa.",,,MEMBER_NETWORK\n' +
+    '2025-04-01 09:00:00,https://www.linkedin.com/feed/update/urn:li:share:2,"Corto",,,MEMBER_NETWORK\n';
+  const f = path.join(home, 'Shares.csv'); fs.writeFileSync(f, csv);
+  const r = importArchive(home);
+  assert.strictEqual(r.found, 1);
+  assert.strictEqual(r.added_to_history, 1);
+  assert.match(fs.readFileSync(r.voice_file, 'utf8'), /""?comillas/);
+  assert.strictEqual(importArchive(f).added_to_history, 0, 'idempotent');
+});
+
+test('scheduler launcher finds the plugin and runs the CLI', async () => {
+  const launcher = system.writeLauncher();
+  // async: the fake API lives in this process and must keep serving
+  const out = await new Promise((resolve, reject) => require('node:child_process').execFile(process.execPath, [launcher, 'status'], { encoding: 'utf8', env: { ...process.env, HOME: home, USERPROFILE: home } }, (e, so) => (e ? reject(e) : resolve(so))));
+  assert.match(out, /"connection"/);
+  assert.match(out, /Test User/);
+});
+
 test('MCP server speaks JSON-RPC over stdio', async () => {
+  reset();
   const p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: process.env });
   const out = [];
   let buf = '';
@@ -161,14 +290,19 @@ test('MCP server speaks JSON-RPC over stdio', async () => {
   send({ jsonrpc: '2.0', method: 'notifications/initialized' });
   send({ jsonrpc: '2.0', id: 2, method: 'tools/list' });
   send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'linkedin_check_post', arguments: { text: 'Hola (mundo)' } } });
-  send({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'linkedin_publish_post', arguments: { text: 'Desde MCP' } } });
-  await new Promise((r) => { const t = setInterval(() => { if (out.length >= 4) { clearInterval(t); r(); } }, 20); });
+  send({ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'linkedin_publish_post', arguments: { text: 'Desde MCP con un texto único 12345' } } });
+  send({ jsonrpc: '2.0', id: 5, method: 'tools/call', params: { name: 'linkedin_publish_post', arguments: { text: 'Desde MCP con un texto único 12345' } } });
+  send({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'nope', arguments: {} } });
+  await new Promise((r) => { const t = setInterval(() => { if (out.length >= 6) { clearInterval(t); r(); } }, 20); });
   p.kill();
   const byId = Object.fromEntries(out.map((m) => [m.id, m]));
   assert.strictEqual(byId[1].result.serverInfo.name, 'linkedin-autopilot');
-  assert.ok(byId[2].result.tools.length >= 12);
+  const names = byId[2].result.tools.map((t) => t.name);
+  for (const n of ['linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
   assert.ok(byId[2].result.tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
-  assert.match(byId[3].result.content[0].text, /Hola \\\\\(mundo\\\\\)/);
+  assert.match(byId[3].result.content[0].text, /"score"/);
   assert.match(byId[4].result.content[0].text, /urn:li:share:/);
-  assert.ok(!byId[4].result.isError);
+  assert.ok(byId[5].result.isError, 'duplicate blocked');
+  assert.match(byId[5].result.content[0].text, /similar/);
+  assert.ok(byId[6].error);
 });

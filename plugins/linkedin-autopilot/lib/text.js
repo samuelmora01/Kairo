@@ -48,21 +48,58 @@ function validateCommentary(text) {
   return len;
 }
 
-/** Quick heuristics so Claude gets feedback before publishing. */
+// Phrases that make a post read like generic AI / corporate filler (EN + ES).
+const FILLER = [
+  /in today'?s (fast[- ]paced|digital|ever[- ]changing) world/i, /let'?s dive in/i, /game[- ]changer/i, /unlock (the|your) (full )?potential/i,
+  /\bdelve\b/i, /in conclusion/i, /it'?s important to note/i, /navigate the (complex|ever)/i, /\btapestry\b/i, /\bleverage\b.*\bsynerg/i,
+  /en el (mundo|entorno) (actual|de hoy|digital)/i, /sin m[aá]s pre[aá]mbulos/i, /en conclusi[oó]n/i, /es importante (destacar|se[nñ]alar)/i,
+  /cambia(r)? las reglas del juego/i, /desbloque(a|ar) (tu|todo (tu|el)) potencial/i, /sum[eé]rgete/i, /en la era (digital|de la ia)/i,
+];
+
+/**
+ * Heuristic review with a 0-100 score, so Claude gets concrete feedback
+ * before anything is published. Weights follow the growth playbook.
+ */
 function lintPost(text) {
   const t = String(text ?? '');
   const lines = t.split('\n');
-  const first = lines.find((l) => l.trim()) || '';
+  const first = (lines.find((l) => l.trim()) || '').trim();
+  const firstTwo = lines.filter((l) => l.trim()).slice(0, 2).join(' ');
+  const len = visibleLength(t);
   const warnings = [];
+  const strengths = [];
+  let score = 100;
+  const minus = (n, msg) => { score -= n; warnings.push(msg); };
   const hashtags = t.match(/(^|\s)#[\p{L}\p{N}_]+/gu) || [];
-  if (/https?:\/\/\S+/i.test(t)) warnings.push('Contains an external link: link posts usually get much less reach. Put the link in the first comment instead (first_comment).');
-  if (hashtags.length > 3) warnings.push(`Uses ${hashtags.length} hashtags: keep it to 0-3.`);
-  if ([...first].length > 140) warnings.push('The first line (hook) is long: on mobile only ~140 characters show before "...more". Make the hook shorter.');
-  if (visibleLength(t) < 300) warnings.push('Very short post: text posts of ~900-1,600 characters usually hold attention (dwell time) better.');
-  if (lines.some((l) => [...l].length > 400)) warnings.push('Has a wall-of-text paragraph: break it into short lines with blank lines between them.');
-  if (!/\?\s*$/.test(t.trim()) && !/\?/.test(lines.slice(-3).join(' '))) warnings.push('No question near the end: a concrete question invites real comments, the strongest early signal.');
-  if (/\b(comment|like|share|comenta|dale like|comparte)\b.{0,30}\b(if|si)\b/i.test(t)) warnings.push('Looks like engagement bait ("comment if..."): LinkedIn demotes it.');
-  return { characters: visibleLength(t), hashtags: hashtags.length, warnings };
+
+  if (/https?:\/\/\S+|www\.\S+\.\w+/i.test(t)) minus(18, 'Contains an external link: link posts usually get much less reach. Remove it and use first_comment.');
+  if (hashtags.length > 3) minus(6, `Uses ${hashtags.length} hashtags: keep it to 0-3 specific ones.`);
+  if ([...first].length > 140) minus(12, `Hook is ${[...first].length} characters: on mobile only ~140 show before "…more". Cut it.`);
+  else if ([...first].length < 25) minus(4, 'Hook is very short: make it specific (a number, a result, a tension).');
+  else strengths.push('Hook fits before "…more".');
+  if (/\d/.test(firstTwo)) strengths.push('Hook has a concrete number.');
+  else score -= 3;
+  if (/^(i |we |our |hoy quiero|quiero compartir|me complace|i'?m (excited|thrilled|happy) to|estoy (feliz|emocionad))/i.test(first)) minus(8, 'Hook starts with a generic opener ("I\'m excited to…", "Hoy quiero compartir…"): open with the result, the tension or the surprise instead.');
+  if (len < 300) minus(12, 'Very short: ~900-1,600 characters usually hold attention (dwell time) better.');
+  else if (len < 700) minus(5, 'A bit short: add one concrete detail, example or number.');
+  else if (len > 2400) minus(5, 'Very long: make sure every line earns its place.');
+  else strengths.push('Good length for dwell time.');
+  if (lines.some((l) => [...l].length > 350)) minus(10, 'Wall-of-text paragraph: break it into short lines with blank lines between.');
+  const lastLines = lines.filter((l) => l.trim()).slice(-3).join(' ');
+  if (!/[?¿]/.test(lastLines)) minus(8, 'No question at the end: close with a specific, easy-to-answer question (not "Thoughts?").');
+  else if (/^\s*(thoughts|what do you think|qu[eé] opin[aá]is|opiniones)\s*\??\s*$/i.test(lines.filter((l) => l.trim()).at(-1) || '')) minus(4, 'Closing question is generic: ask something specific to the post.');
+  else strengths.push('Ends with a question.');
+  if (/\b(comment|like|share|repost|type)\b.{0,25}\b(if|below|yes|me)\b|\b(comenta|dale like|comparte|escribe)\b.{0,25}\b(si|abajo|s[ií]|y te)\b/i.test(t)) minus(15, 'Engagement bait ("comment YES if…"): LinkedIn demotes it.');
+  const filler = FILLER.filter((r) => r.test(t)).length;
+  if (filler) minus(6 * filler, 'Sounds generic/AI-written (stock phrases like "game-changer", "en el mundo actual"): rewrite in the author\'s own words.');
+  const emojiLines = lines.filter((l) => /^\s*\p{Extended_Pictographic}/u.test(l)).length;
+  if (emojiLines > 5) minus(4, 'Many lines start with emoji: it reads like a template. Use a few at most.');
+  const mentions = (t.match(/@\[/g) || []).length;
+  if (mentions > 3) minus(6, 'Tags many people: only tag people who are in the story and will reply.');
+  if (len > MAX_COMMENTARY) minus(40, `Over ${MAX_COMMENTARY} characters: LinkedIn will reject it.`);
+
+  score = Math.max(0, Math.min(100, Math.round(score)));
+  return { score, verdict: score >= 85 ? 'ready' : score >= 70 ? 'ok, polish it' : 'rewrite', characters: len, hashtags: hashtags.length, hook: first, warnings, strengths };
 }
 
 module.exports = { escapeLittleText, formatCommentary, validateCommentary, visibleLength, lintPost, MAX_COMMENTARY };

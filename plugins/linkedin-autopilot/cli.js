@@ -21,8 +21,13 @@ Usage:
   linkedin-autopilot post "text" [--image a.png] [--document deck.pdf] [--first-comment "..."] [--dry-run]
   linkedin-autopilot check "text"          Lint a draft
   linkedin-autopilot queue                 Show queued posts
-  linkedin-autopilot publish-due           Publish queued posts that are due (run from cron)
-  linkedin-autopilot cron                  Print the crontab line to automate publish-due
+  linkedin-autopilot slots [n]             Best free publishing times
+  linkedin-autopilot publish-due           Publish queued posts that are due
+  linkedin-autopilot install-scheduler     Publish the queue automatically (cron / Task Scheduler)
+  linkedin-autopilot uninstall-scheduler
+  linkedin-autopilot carousel slides.json [--out deck.pdf] [--theme dark]   Render a carousel PDF
+  linkedin-autopilot import <Shares.csv|export folder>   Import past posts (voice + baseline)
+  linkedin-autopilot doctor                Health check
   linkedin-autopilot report                Performance report from logged metrics
 `;
 
@@ -92,16 +97,28 @@ async function main() {
       const r = await publishDue();
       print(r);
       if (r.results.some((x) => !x.ok && !x.will_retry)) process.exitCode = 1;
-      const st = store.tokenStatus();
-      if (st.days_left !== undefined && st.days_left <= 7) console.error(`WARNING: ${st.message}`);
       return;
     }
-    case 'cron': {
-      const node = process.execPath;
-      const self = path.resolve(__filename);
-      const log = path.join(store.dataDir(), 'cron.log');
-      return print(`# Add with: crontab -e   (checks the queue every 10 minutes)\n*/10 * * * * "${node}" "${self}" publish-due >> "${log}" 2>&1`);
+    case 'cron':
+    case 'install-scheduler':
+      return print(require('./lib/system').installScheduler());
+    case 'uninstall-scheduler':
+      return print(require('./lib/system').uninstallScheduler());
+    case 'doctor': {
+      const r = await require('./lib/system').doctor();
+      for (const c of r.checks) console.log(`${c.ok ? '✔' : '✘'} ${c.check}: ${c.detail}`);
+      if (!r.healthy) process.exitCode = 1;
+      return;
     }
+    case 'slots':
+      return print(require('./lib/planner').suggestSlots(Number(args._[1] || 4)));
+    case 'carousel': {
+      const spec = JSON.parse(fs.readFileSync(args._[1], 'utf8'));
+      const slides = Array.isArray(spec) ? spec : spec.slides;
+      return print(require('./lib/carousel').makeCarousel(slides, { ...(Array.isArray(spec) ? {} : spec), output: args.out, ...(args.theme ? { theme: args.theme } : {}) }));
+    }
+    case 'import':
+      return print(require('./lib/archive').importArchive(args._[1]));
     case 'report':
       return print(performanceReport());
     default:

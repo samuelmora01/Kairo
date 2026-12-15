@@ -1,6 +1,6 @@
 ---
 name: post
-description: Write one high-reach LinkedIn post about a topic or idea, check it, and publish it now or schedule it after the user approves.
+description: Write one high-reach LinkedIn post (text, carousel, image or poll) about a topic or idea, score it, and publish it now or schedule it at the best slot after the user approves.
 argument-hint: "[topic, idea or rough draft]"
 ---
 
@@ -8,14 +8,10 @@ argument-hint: "[topic, idea or rough draft]"
 
 Topic / draft: $ARGUMENTS
 
-1. Load the `linkedin-growth` skill and read `~/.linkedin-autopilot/profile.md` if it exists (voice, pillars, language, approval mode). If there is no topic, propose 3 angles from the pillars and let the user pick.
-2. Write **2 hook options** and one full post for the best one, following the playbook (hook <140 chars, short lines, one idea, concrete details, specific closing question, 0-3 hashtags, links → `first_comment`).
-3. Run `linkedin_check_post` and fix every warning that applies.
-4. Show the user: the final text, the format (text / carousel / image / poll), the first comment if any, and the suggested time. Ask: publish now, schedule, or change something.
-5. Only after explicit approval (or if profile.md says autopilot):
-   - now → `linkedin_publish_post`
-   - later → `linkedin_schedule_post` with `publish_at` in the user's timezone offset.
-   Pass `tags` with the pillar name.
-6. Give the post URL and remind them of the first-60-minutes routine (reply to every comment, leave 5-10 thoughtful comments on others' posts).
-
-If a carousel fits better, build the PDF (e.g. HTML → PDF with a headless browser, 1080×1350 px slides, big text, slide 1 = hook) and pass it as `document`.
+1. `linkedin_status` (tell the user about any alerts). Load the `linkedin-growth` skill. Read `~/.linkedin-autopilot/profile.md` and `voice-samples.md` if they exist. No topic → propose 3 angles from their pillars and let them pick.
+2. Choose the format: framework / steps / list → **carousel**; story / opinion → **text**; event / behind the scenes → **image**.
+3. Write **2 hook options** and the full post for the best one, in the user's voice. For a carousel also write the slides and render them with `linkedin_make_carousel`; show the slide titles.
+4. `linkedin_check_post` → rewrite until score ≥ 85 and no near-duplicate. Links go in `first_comment`.
+5. Show: final text, format (+ PDF path), first comment, score, and the next good slot from `linkedin_suggest_slots`. Ask: publish now, schedule, or change something.
+6. Only after explicit approval (or autopilot in profile.md): now → `linkedin_publish_post`; later → `linkedin_schedule_post` with the slot's `publish_at`. Pass `tags` = pillar. If scheduling and `scheduler_installed` is false, offer `linkedin_install_scheduler`.
+7. Give the post URL and the first-60-minutes routine (be online, reply to every comment with substance, leave 5-10 thoughtful comments on bigger creators' posts in the niche).

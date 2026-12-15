@@ -34,8 +34,9 @@ async function exchangeCode({ code, clientId, clientSecret, redirectUri }) {
   return JSON.parse(text);
 }
 
-function saveToken(tok) {
+function saveToken(tok, clientId) {
   const creds = {
+    ...(clientId ? { client_id: clientId } : {}),
     access_token: tok.access_token,
     expires_at: new Date(Date.now() + (Number(tok.expires_in) || 5184000) * 1000).toISOString(),
     scope: tok.scope || SCOPES.join(' '),
@@ -84,7 +85,7 @@ async function runOAuth({ clientId, clientSecret, port = 8765, log = console.err
   });
 
   const tok = await exchangeCode({ code, clientId, clientSecret, redirectUri });
-  return saveToken(tok);
+  return saveToken(tok, clientId);
 }
 
 // Non-blocking variant for the MCP server: start the local listener, hand the

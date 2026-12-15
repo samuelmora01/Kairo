@@ -1,17 +1,20 @@
 # LinkedIn Autopilot para Claude Code
 
-**Escribe, programa y publica en tu perfil personal de LinkedIn posts pensados para el alcance, desde Claude Code y con la API oficial de LinkedIn. Gratis, sin programadores de terceros y sin dependencias.**
+**Tu redactor, diseñador y programador de LinkedIn, dentro de Claude Code.** Escribe con tu voz, puntúa cada borrador según lo que premia el algoritmo de LinkedIn, diseña carruseles, elige las mejores horas y publica en tu perfil personal con la API oficial. Es gratis, no usa servicios de terceros, no tiene dependencias y tus datos se quedan en tu ordenador.
 
 > Proyecto no oficial. Sin relación con LinkedIn Corporation.
 
-## Qué hace
+<p align="center"><img src="docs/carousels.png" width="560" alt="Carruseles generados por el plugin en tres temas"></p>
 
-- ✍️ **Escribe posts que se leen.** Incluye una guía de crecimiento (ganchos de menos de 140 caracteres, tiempo de lectura, carruseles, nada de enlaces en el cuerpo, 0-3 hashtags y una pregunta concreta al final) y un revisor que comprueba cada borrador antes de publicarlo.
-- 🚀 **Publica en tu perfil**: texto, imágenes (1-20), carruseles PDF, encuestas y enlaces, con un **primer comentario** opcional para poner los enlaces.
-- 🗓️ **Programa posts.** La API de LinkedIn no permite programar publicaciones de perfiles personales, así que el plugin guarda una cola local y una tarea de cron la publica.
-- 📈 **Aprende de tus números.** Apuntas las impresiones, reacciones y comentarios de cada post, y `report` te dice qué formatos, ganchos, días, horas y temas te funcionan a *ti*.
-- 🤖 **Piloto automático (opcional).** Un cron semanal ejecuta `claude -p "/linkedin-autopilot:plan-week autopilot"` y la semana se escribe y se programa sola.
-- 🔒 **Tus datos se quedan en tu ordenador** (`~/.linkedin-autopilot/`, el token con permisos 600).
+## Por qué consigue alcance
+
+- 🎯 **Puntúa cada borrador de 0 a 100.** Revisa el gancho (menos de 140 caracteres, concreto, sin "Hoy quiero compartir…"), la longitud, los enlaces (van al primer comentario), los hashtags (0-3), los cebos de interacción, las frases que suenan a IA y la pregunta final. Claude reescribe hasta llegar al menos a 85.
+- 🗣️ **Escribe como tú.** Importa tus posts antiguos desde la exportación de datos de LinkedIn y Claude imita tu vocabulario, tu ritmo y tu tono.
+- 🖼️ **Diseñador de carruseles integrado.** Genera PDF de 1080×1350, el formato con más tiempo de lectura. Tiene 5 temas o tus colores, sin Canva.
+- ⏰ **Programación inteligente.** Elige las mejores horas en tu zona horaria, deja al menos 18 h entre posts y aprende de tus números qué días y horas te funcionan. Si el ordenador estuvo apagado, mueve el post atrasado al siguiente buen hueco en vez de publicarlo a las 3 de la mañana.
+- 🔁 **Bloquea posts casi idénticos.**
+- 📈 **Aprende de tus resultados**, con un informe por formato, gancho, día, hora y tema.
+- 🤖 **Piloto automático opcional.** Escribe y programa la semana por sí solo.
 
 ## Instalación
 
@@ -23,49 +26,36 @@ claude plugin marketplace add GITHUB_USER/linkedin-autopilot
 claude plugin install linkedin-autopilot@linkedin-autopilot
 ```
 
-Necesita Node.js 18 o superior.
+Necesitas Node.js 18 o superior y Claude Code (terminal o app de escritorio).
 
-## Conectar LinkedIn (una vez, ~5 minutos)
+## Configuración (una vez, unos 5 minutos)
 
-En Claude Code ejecuta `/linkedin-autopilot:setup` y te guía paso a paso. En resumen:
+Ejecuta `/linkedin-autopilot:setup` y Claude te guía paso a paso:
 
 1. Crea una app gratis en <https://www.linkedin.com/developers/apps>. LinkedIn pide vincular una página de empresa; sirve cualquiera que administres.
 2. En **Products**, añade **Share on LinkedIn** y **Sign In with LinkedIn using OpenID Connect**. Los dos se aprueban al instante.
 3. En **Auth**, añade la URL de redirección `http://localhost:8765/callback`.
-4. Ejecuta `/plugin configure linkedin-autopilot@linkedin-autopilot` y pega el Client ID y el Client Secret. El secreto se guarda en el almacén de credenciales de Claude Code, nunca en el chat. Después pide a Claude que conecte LinkedIn, o ejecuta `linkedin-autopilot auth` en una terminal.
+4. Ejecuta `/plugin configure linkedin-autopilot@linkedin-autopilot` y pega el Client ID y el Client Secret. Se guardan en el almacén de credenciales de Claude Code, nunca en el chat. Después dile a Claude "conecta LinkedIn" y acepta en el navegador.
+5. Opcional: importa tus posts antiguos para que Claude aprenda tu voz.
+6. Activa la publicación automática (cron en macOS/Linux, Programador de tareas en Windows).
 
-El token dura **60 días** y LinkedIn no da renovación automática a las apps de autoservicio. Hay que volver a iniciar sesión cada dos meses (1 minuto); el plugin avisa 7 días antes.
+El acceso dura **60 días**. Después vuelves a conectar, que lleva un minuto, y el plugin te avisa 7 días antes.
 
 ## Uso
 
 | Comando | Qué hace |
 |---|---|
-| `/linkedin-autopilot:post <idea>` | Escribe un post con 2 ganchos a elegir, lo revisa y, cuando lo apruebas, lo publica o lo programa |
-| `/linkedin-autopilot:plan-week [n] [autopilot]` | Escribe y programa la semana a partir de tus temas y de tus resultados anteriores |
-| `/linkedin-autopilot:report` | Apunta tus números y te dice qué cambiar |
-| `/linkedin-autopilot:setup` | Conectar, renovar el token y definir tu perfil de contenido |
+| `/linkedin-autopilot:post <idea>` | Un post con 2 ganchos a elegir, en el formato adecuado y puntuado; cuando lo apruebas, lo publica o lo programa |
+| `/linkedin-autopilot:plan-week [n] [autopilot]` | Escribe la semana entera y la programa en las mejores horas |
+| `/linkedin-autopilot:report` | Apunta tus números y te da 3 cambios concretos para la semana siguiente |
+| `/linkedin-autopilot:setup` | Conectar, reconectar, importar tu voz y activar la publicación automática |
 
-También puedes pedirlo con tus palabras, por ejemplo: *"escribe un post sobre lo que aprendí liderando mi primer equipo y prográmalo para el martes a las 8:30"*.
+También puedes pedirlo con tus palabras, por ejemplo: *"convierte este artículo en un carrusel y prográmalo para el martes por la mañana"*.
 
-### Publicación automática
+## Límites (de LinkedIn, no del plugin)
 
-```bash
-linkedin-autopilot cron
-```
-
-Añade la línea que imprime con `crontab -e`. Comprueba la cola cada 10 minutos, y el ordenador tiene que estar encendido a la hora de publicar. Vuelve a ejecutarlo después de actualizar el plugin, porque la ruta incluye la versión.
-
-## Cómo funciona
-
-- **Posts API** (`POST /rest/posts`), **Images API** y **Documents API**.
-- **Versión de la API automática.** La cabecera `LinkedIn-Version` se elige sola: el plugin empieza por el mes pasado y retrocede si LinkedIn la rechaza.
-- **Escapado del formato "little text".** Sin él, los posts con paréntesis se cortan. El plugin lo escapa todo salvo los `#hashtags` y las menciones `@[Nombre](urn:li:person:…)`.
-
-### Límites (de LinkedIn, no del plugin)
-
-- Las estadísticas de perfiles personales no están disponibles para apps de autoservicio, así que los números los apuntas tú (te lleva un minuto).
-- La API no permite programar publicaciones, por eso existen la cola local y el cron.
-- La subida de vídeo todavía no está implementada.
+- Las apps gratuitas no pueden leer las estadísticas de un perfil personal, así que apuntas tú los números (`report` lo deja en un minuto).
+- La API no permite programar publicaciones, por eso el plugin guarda una cola y tu ordenador la publica. Tiene que estar encendido a la hora de publicar.
 
 ## Licencia
 

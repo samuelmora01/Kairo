@@ -1,0 +1,230 @@
+'use strict';
+
+// Zero-dependency PDF carousel generator for LinkedIn document posts.
+// 1080×1350 (4:5, what the mobile feed shows biggest), standard PDF fonts
+// (Helvetica / Helvetica-Bold, WinAnsi: covers Spanish, French, German,
+// Portuguese…). Emoji and other symbols outside WinAnsi are dropped.
+
+const fs = require('fs');
+const path = require('path');
+
+const W = 1080;
+const H = 1350;
+const M = 96; // margin
+
+// Advance widths (1/1000 em) for ASCII 32..126 from the Adobe AFM files.
+const REG = [278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const BOLD = [278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+
+// Unicode → WinAnsi bytes for the 0x80-0x9F block.
+const CP1252 = { 0x20ac: 0x80, 0x201a: 0x82, 0x0192: 0x83, 0x201e: 0x84, 0x2026: 0x85, 0x2020: 0x86, 0x2021: 0x87, 0x02c6: 0x88, 0x2030: 0x89, 0x0160: 0x8a, 0x2039: 0x8b, 0x0152: 0x8c, 0x017d: 0x8e, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2022: 0x95, 0x2013: 0x96, 0x2014: 0x97, 0x02dc: 0x98, 0x2122: 0x99, 0x0161: 0x9a, 0x203a: 0x9b, 0x0153: 0x9c, 0x017e: 0x9e, 0x0178: 0x9f };
+const SUBST = { '→': '»', '⇒': '»', '←': '«', '✓': '', '✔': '', '✅': '', '❌': '×', '★': '*', '≈': '~', '≠': '!=', '≥': '>=', '≤': '<=', ' ': ' ' };
+
+function clean(s) {
+  return [...String(s ?? '')]
+    .map((c) => SUBST[c] ?? c)
+    .join('')
+    .split('')
+    .filter((c) => { const cp = c.codePointAt(0); return c === '\n' || (cp >= 32 && cp <= 126) || (cp >= 0xa0 && cp <= 0xff) || CP1252[cp]; })
+    .join('')
+    .replace(/[ \t]+/g, ' ');
+}
+
+function charWidth(c, bold) {
+  const t = bold ? BOLD : REG;
+  const cp = c.charCodeAt(0);
+  if (cp >= 32 && cp <= 126) return t[cp - 32];
+  const base = c.normalize('NFD')[0];
+  const bcp = base.charCodeAt(0);
+  if (bcp >= 32 && bcp <= 126) return t[bcp - 32];
+  if (c === '•') return 350;
+  if (c === '—') return 1000;
+  if (c === '–') return 556;
+  if (c === '…') return 1000;
+  return 556;
+}
+
+function textWidth(s, size, bold) {
+  let w = 0;
+  for (const c of s) w += charWidth(c, bold);
+  return (w * size) / 1000;
+}
+
+function wrap(text, size, bold, maxW) {
+  const lines = [];
+  for (const para of clean(text).split('\n')) {
+    if (!para.trim()) { lines.push(''); continue; }
+    let line = '';
+    for (const word of para.trim().split(' ')) {
+      const test = line ? `${line} ${word}` : word;
+      if (textWidth(test, size, bold) <= maxW || !line) line = test;
+      else { lines.push(line); line = word; }
+    }
+    lines.push(line);
+  }
+  return lines;
+}
+
+function hex(color) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(color || '');
+  if (!m) throw new Error(`Bad colour ${color}: use #RRGGBB`);
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => (x / 255).toFixed(3)).join(' ');
+}
+
+function enc(s) {
+  let out = '';
+  for (const c of s) {
+    const cp = c.codePointAt(0);
+    const b = CP1252[cp] || (cp <= 0xff ? cp : 0x3f);
+    out += b.toString(16).padStart(2, '0');
+  }
+  return `<${out}>`;
+}
+
+const THEMES = {
+  blue: { bg: '#0A66C2', fg: '#FFFFFF', accent: '#FFD166', muted: '#CFE3F7', card: '#0B5AAB' },
+  dark: { bg: '#111418', fg: '#F5F7FA', accent: '#4CC9F0', muted: '#9AA4B2', card: '#1C2127' },
+  light: { bg: '#FAFAF7', fg: '#14171A', accent: '#0A66C2', muted: '#5B6470', card: '#EEF1F4' },
+  warm: { bg: '#FFF4E6', fg: '#2B1B0E', accent: '#E8590C', muted: '#7A5C44', card: '#FFE3C2' },
+  green: { bg: '#0F3D2E', fg: '#F1F8F4', accent: '#7CE0A3', muted: '#A9CDB9', card: '#14503C' },
+};
+
+class Page {
+  constructor() { this.ops = []; }
+  rect(x, y, w, h, color) { this.ops.push(`${hex(color)} rg ${x} ${H - y - h} ${w} ${h} re f`); }
+  text(s, x, y, size, bold, color) { this.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${hex(color)} rg ${x.toFixed(1)} ${(H - y - size * 0.8).toFixed(1)} Td ${enc(s)} Tj ET`); }
+}
+
+// Fit a block of text in a box by shrinking the font.
+function fit(text, { maxW, maxH, start, min, bold, leading = 1.22 }) {
+  for (let size = start; size >= min; size -= 2) {
+    const lines = wrap(text, size, bold, maxW);
+    if (lines.length * size * leading <= maxH) return { size, lines, height: lines.length * size * leading, leading };
+  }
+  const lines = wrap(text, min, bold, maxW);
+  const max = Math.max(1, Math.floor(maxH / (min * leading)));
+  return { size: min, lines: lines.slice(0, max), height: Math.min(lines.length, max) * min * leading, leading, truncated: lines.length > max };
+}
+
+function drawBlock(page, block, x, y, bold, color) {
+  block.lines.forEach((l, i) => { if (l) page.text(l, x, y + i * block.size * block.leading, block.size, bold, color); });
+  return y + block.height;
+}
+
+function renderSlide(slide, i, n, o, t) {
+  const p = new Page();
+  const kind = slide.kind || (i === 0 ? 'cover' : i === n - 1 && n > 2 ? 'cta' : 'content');
+  const innerW = W - 2 * M;
+  p.rect(0, 0, W, H, t.bg);
+
+  // footer
+  const footY = H - M - 44;
+  p.rect(M, footY - 28, innerW, 3, t.muted);
+  if (o.author_name) p.text(clean(o.author_name), M, footY, 30, true, t.fg);
+  if (o.author_handle) p.text(clean(o.author_handle), M, footY + 38, 24, false, t.muted);
+  const pageLbl = `${i + 1}/${n}`;
+  p.text(pageLbl, W - M - textWidth(pageLbl, 26, true), footY + 4, 26, true, t.muted);
+  if (i < n - 1) {
+    const swipe = clean(o.swipe_label || 'Swipe »');
+    p.text(swipe, W - M - textWidth(swipe, 26, true), footY + 40, 26, true, t.accent);
+  }
+
+  const top = M + 20;
+  const bottom = footY - 70;
+  const warnings = [];
+
+  if (kind === 'cover') {
+    p.rect(M, top, 120, 12, t.accent);
+    let y = top + 80;
+    const title = fit(slide.title || '', { maxW: innerW, maxH: (bottom - y) * 0.68, start: 104, min: 56, bold: true, leading: 1.12 });
+    y = drawBlock(p, title, M, y, true, t.fg) + 40;
+    if (slide.body) {
+      const sub = fit(slide.body, { maxW: innerW, maxH: bottom - y, start: 44, min: 28, bold: false });
+      drawBlock(p, sub, M, y, false, t.muted);
+      if (sub.truncated) warnings.push(`slide ${i + 1}: subtitle cut`);
+    }
+    if (title.truncated) warnings.push(`slide ${i + 1}: title cut`);
+  } else if (kind === 'cta') {
+    const title = fit(slide.title || '', { maxW: innerW, maxH: 420, start: 88, min: 48, bold: true, leading: 1.12 });
+    const body = slide.body ? fit(slide.body, { maxW: innerW, maxH: bottom - top - title.height - 108, start: 48, min: 28, bold: false, leading: 1.3 }) : null;
+    const total = title.height + 108 + (body ? body.height : 0);
+    let y = top + Math.max(0, (bottom - top - total) * 0.4);
+    y = drawBlock(p, title, M, y, true, t.fg) + 48;
+    p.rect(M, y, 120, 10, t.accent);
+    y += 60;
+    if (body) drawBlock(p, body, M, y, false, t.fg);
+  } else {
+    const title = fit(slide.title || '', { maxW: innerW, maxH: 340, start: 72, min: 44, bold: true, leading: 1.14 });
+    const bodyText = slide.body ? (Array.isArray(slide.body) ? slide.body.map((b) => `• ${b}`).join('\n') : slide.body) : '';
+    const avail = bottom - top;
+    const card = bodyText ? fit(bodyText, { maxW: innerW - 80, maxH: avail - 110 - title.height - 44 - 80, start: 48, min: 28, bold: false, leading: 1.34 }) : null;
+    const total = 110 + title.height + (card ? 44 + card.height + 80 : 0);
+    let y = top + Math.max(0, (avail - total) * 0.42);
+    p.text(String(slide.number ?? i).padStart(2, '0'), M, y, 64, true, t.accent);
+    y += 110;
+    y = drawBlock(p, title, M, y, true, t.fg) + 44;
+    if (card) {
+      p.rect(M, y, innerW, card.height + 80, t.card);
+      drawBlock(p, card, M + 40, y + 40, false, t.fg);
+      if (card.truncated) warnings.push(`slide ${i + 1}: body too long, cut — split it into two slides`);
+    }
+    if (title.truncated) warnings.push(`slide ${i + 1}: title cut`);
+  }
+  return { ops: p.ops.join('\n'), warnings };
+}
+
+function buildPdf(pages, meta) {
+  const objs = [];
+  const add = (s) => { objs.push(s); return objs.length; };
+  const catalog = add(null);
+  const pagesObj = add(null);
+  const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const kids = [];
+  for (const ops of pages) {
+    const stream = Buffer.from(ops, 'latin1');
+    const content = add(`<< /Length ${stream.length} >>\nstream\n${ops}\nendstream`);
+    kids.push(add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${content} 0 R >>`));
+  }
+  objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`;
+  objs[pagesObj - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`;
+  const info = add(`<< /Title ${enc(clean(meta.title || 'Carousel'))} /Author ${enc(clean(meta.author || ''))} /Producer (linkedin-autopilot) >>`);
+
+  let out = '%PDF-1.4\n%\xe2\xe3\xcf\xd3\n';
+  const offsets = [];
+  objs.forEach((o, i) => { offsets.push(Buffer.byteLength(out, 'latin1')); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = Buffer.byteLength(out, 'latin1');
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`;
+  out += `trailer\n<< /Size ${objs.length + 1} /Root ${catalog} 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+
+/**
+ * slides: [{ title, body (string or array of bullets), kind?: cover|content|cta }]
+ * opts: { output, theme (name or {bg,fg,accent,muted,card}), author_name, author_handle, swipe_label }
+ */
+function makeCarousel(slides, opts = {}) {
+  if (!Array.isArray(slides) || slides.length < 2) throw new Error('A carousel needs at least 2 slides (6-12 works best).');
+  if (slides.length > 300) throw new Error('LinkedIn documents allow at most 300 pages.');
+  const t = typeof opts.theme === 'object' && opts.theme ? { ...THEMES.blue, ...opts.theme } : THEMES[opts.theme || 'blue'];
+  if (!t) throw new Error(`Unknown theme ${opts.theme}. Use one of: ${Object.keys(THEMES).join(', ')} or {bg,fg,accent,muted,card}.`);
+  const warnings = [];
+  let n = 0;
+  const pages = slides.map((s, i) => {
+    const slide = { ...s };
+    if (!slide.kind && i > 0 && !(i === slides.length - 1 && slides.length > 2)) slide.number = ++n;
+    const r = renderSlide(slide, i, slides.length, opts, t);
+    warnings.push(...r.warnings);
+    return r.ops;
+  });
+  const dropped = slides.flatMap((s) => [s.title, ...[].concat(s.body || [])]).join(' ');
+  if (clean(dropped).replace(/\s/g, '').length < String(dropped).replace(/[\s‍️]/g, '').length * 0.98) warnings.push('Some characters (emoji or rare symbols) cannot be drawn with the built-in fonts and were removed.');
+  const pdf = buildPdf(pages, { title: slides[0].title, author: opts.author_name });
+  const output = path.resolve(opts.output || path.join(require('./store').dataDir(), 'carousels', `carousel-${Date.now()}.pdf`));
+  fs.mkdirSync(path.dirname(output), { recursive: true });
+  fs.writeFileSync(output, pdf);
+  return { path: output, pages: slides.length, bytes: pdf.length, warnings };
+}
+
+module.exports = { makeCarousel, wrap, textWidth, clean, THEMES };

@@ -5,7 +5,7 @@ description: Playbook for writing LinkedIn posts that earn impressions and reach
 
 # LinkedIn growth playbook
 
-Write in the user's language and voice (see `~/.linkedin-autopilot/profile.md` if it exists). The goal is **impressions that come from genuine attention**: LinkedIn's feed ranks posts by predicted *dwell time*, *meaningful comments* and *relevance to the author's expertise*. Tricks that fake engagement get demoted.
+Write in the user's language and voice: read `~/.linkedin-autopilot/profile.md` and, if it exists, `~/.linkedin-autopilot/voice-samples.md` (their real past posts — copy their vocabulary, sentence length, humour and formatting, never their topics). A post that sounds like a template or like AI loses trust and reach. The goal is **impressions that come from genuine attention**: LinkedIn's feed ranks posts by predicted *dwell time*, *meaningful comments* and *relevance to the author's expertise*. Tricks that fake engagement get demoted.
 
 ## What the ranking rewards (2025-2026 consensus)
 1. **Dwell time.** People stop and read for a while → wider distribution. Readable, skimmable, substantive posts and document carousels do best.
@@ -43,9 +43,14 @@ Write in the user's language and voice (see `~/.linkedin-autopilot/profile.md` i
 | **Poll** | Occasionally, to start a debate | High impressions, shallow engagement. Max 1 per 2 weeks; explain your take in the text. |
 | **Link post** | Avoid | Put the link in `first_comment`. |
 
+## Carousels that get swiped (use `linkedin_make_carousel`)
+- 6-12 slides. Slide 1 = the hook as a promise ("7 errores que…", "El sistema que uso para…") + a short subtitle. Slides 2..n-1 = one idea each: short title (≤ 8 words) + ≤ 25 words or 2-4 bullets. Last slide (kind `cta`) = the takeaway + a question, or "Guárdalo".
+- The post text above a carousel is short (300-600 chars): hook + why it matters + "Desliza 👉" + question.
+- Pick a theme that matches the user (blue/dark/light/warm/green or their brand colours) and keep it consistent week to week: recognisable = more stops. Put `author_name` and their headline as `author_handle`.
+
 ## Cadence & timing
 - **3-5 posts per week**, at most 1 per day, consistently. Consistency beats bursts.
-- Starting slots (the user's timezone), then let `linkedin_performance_report` decide: Tue-Thu 07:30-09:00, 12:00-13:00; Mon/Fri morning as secondary. Avoid weekends unless the audience is creators/founders.
+- Always take times from `linkedin_suggest_slots`: it uses the user's timezone, keeps posts ≥18 h apart and learns from their own results. Defaults: Tue-Thu 08:00 / 12:15 / 17:30, Mon/Fri second. Change them with `linkedin_settings`.
 - Weekly mix (4 posts): 1 story/lesson, 1 how-to/framework (carousel if possible), 1 opinion/contrarian, 1 proof (result, case, behind the scenes).
 
 ## The first 60 minutes (tell the user, every time)
@@ -57,7 +62,7 @@ Write in the user's language and voice (see `~/.linkedin-autopilot/profile.md` i
 Headline = who you help + how + proof. Banner with the same promise. Featured section with the best post or carousel. "Creator mode"-style topics aligned with the pillars.
 
 ## Before publishing — checklist
-Run `linkedin_check_post` and fix its warnings. Then verify: hook < 140 chars and specific · one idea · short lines · concrete details/numbers · no link in body · ≤3 hashtags · specific closing question · sounds like a human (the user), not a brochure.
+Run `linkedin_check_post` and rewrite until **score ≥ 85** and no near-duplicate. Then verify: hook < 140 chars and specific · one idea · short lines · concrete details/numbers · no link in body · ≤3 hashtags · specific closing question · sounds like a human (the user), not a brochure.
 
 ## Learning loop
 After 48-72 h ask the user for impressions, reactions, comments, reposts (and saves if visible) and store them with `linkedin_log_metrics`. Every week, run `linkedin_performance_report` and double down on the formats, hooks, days and pillars with the highest *median* impressions. With fewer than ~10 posts, treat differences as noise.

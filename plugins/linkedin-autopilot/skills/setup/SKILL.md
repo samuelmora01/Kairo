@@ -47,7 +47,12 @@ Ask (one message, short list) and save the answers to `~/.linkedin-autopilot/pro
 - Approval mode: **review** (default — Claude shows each post and publishes only after "OK") or **autopilot** (Claude schedules without asking)
 - 2-3 of their past posts they liked (optional, to copy their voice)
 
-## 6. Automation
-Queued posts are published by `linkedin-autopilot publish-due`. Run `linkedin-autopilot cron` and help the user add the printed line with `crontab -e` (macOS/Linux; on Windows use Task Scheduler with the same command). The computer must be on at publish time. Note: the path contains the plugin version; re-run `linkedin-autopilot cron` after plugin updates.
+Also ask their timezone and save it with `linkedin_settings` (e.g. `Europe/Madrid`, `America/Bogota`).
 
-Finish by offering `/linkedin-autopilot:plan-week`.
+## 6. Their voice (optional, big quality boost)
+If they have posted before: LinkedIn → Settings → Data privacy → **Get a copy of your data** → tick **Posts** → request. LinkedIn emails a zip (minutes to a day). They unzip it and give you the folder path → `linkedin_import_archive`. This creates `voice-samples.md` and lets the duplicate check know their old posts.
+
+## 7. Automatic publishing
+With their OK, call `linkedin_install_scheduler` (cron on macOS/Linux, Task Scheduler on Windows, every 10 min; survives plugin updates). The computer must be on (asleep is fine on most systems once it wakes) — if it was off, late posts are moved to the next good slot instead of going out at odd hours.
+
+Finish with `linkedin_doctor` (everything ✔) and offer `/linkedin-autopilot:plan-week`.
