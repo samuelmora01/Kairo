@@ -393,11 +393,86 @@ test('MCP server speaks JSON-RPC over stdio', async () => {
   const byId = Object.fromEntries(out.map((m) => [m.id, m]));
   assert.strictEqual(byId[1].result.serverInfo.name, 'linkedin-autopilot');
   const names = byId[2].result.tools.map((t) => t.name);
-  for (const n of ['linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
+  for (const n of ['linkedin_import_analytics', 'linkedin_make_infographic', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
   assert.ok(byId[2].result.tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
   assert.match(byId[3].result.content[0].text, /"score"/);
   assert.match(byId[4].result.content[0].text, /urn:li:share:/);
   assert.ok(byId[5].result.isError, 'duplicate blocked');
   assert.match(byId[5].result.content[0].text, /similar/);
   assert.ok(byId[6].error);
+});
+
+// ---------- analytics export (.xlsx) and infographic ----------
+const zlib = require('node:zlib');
+function makeXlsx(sheets) { // sheets: [{ name, rows: [[...]] }] → minimal xlsx with inline strings
+  const files = {};
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  files['[Content_Types].xml'] = '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>';
+  files['xl/workbook.xml'] = `<?xml version="1.0"?><workbook xmlns:r="r"><sheets>${sheets.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`;
+  files['xl/_rels/workbook.xml.rels'] = `<?xml version="1.0"?><Relationships>${sheets.map((s, i) => `<Relationship Id="rId${i + 1}" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}</Relationships>`;
+  sheets.forEach((s, i) => {
+    const col = (c) => String.fromCharCode(65 + c);
+    files[`xl/worksheets/sheet${i + 1}.xml`] = `<?xml version="1.0"?><worksheet><sheetData>${s.rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => v === '' || v == null ? '' : typeof v === 'number' ? `<c r="${col(ci)}${ri + 1}"><v>${v}</v></c>` : `<c r="${col(ci)}${ri + 1}" t="inlineStr"><is><t>${esc(v)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`;
+  });
+  const locals = []; const central = []; let off = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const raw = Buffer.from(content); const comp = zlib.deflateRawSync(raw); const nb = Buffer.from(name);
+    const lh = Buffer.alloc(30); lh.writeUInt32LE(0x04034b50, 0); lh.writeUInt16LE(20, 4); lh.writeUInt16LE(8, 8);
+    lh.writeUInt32LE(comp.length, 18); lh.writeUInt32LE(raw.length, 22); lh.writeUInt16LE(nb.length, 26);
+    const ch = Buffer.alloc(46); ch.writeUInt32LE(0x02014b50, 0); ch.writeUInt16LE(20, 4); ch.writeUInt16LE(20, 6); ch.writeUInt16LE(8, 10);
+    ch.writeUInt32LE(comp.length, 20); ch.writeUInt32LE(raw.length, 24); ch.writeUInt16LE(nb.length, 28); ch.writeUInt32LE(off, 42);
+    locals.push(lh, nb, comp); central.push(ch, nb); off += 30 + nb.length + comp.length;
+  }
+  const cd = Buffer.concat(central); const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length / 2, 8); end.writeUInt16LE(central.length / 2, 10);
+  end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+
+test('analytics export: reads xlsx, matches history by URL, adds new posts, idempotent', () => {
+  reset();
+  const { readXlsx } = require('../lib/xlsx');
+  const { importAnalytics } = require('../lib/analytics');
+  store.addPastPost({ text: 'Comandos de Claude Code que uso', published_at: '2026-03-10', url: 'https://www.linkedin.com/feed/update/urn:li:activity:7300000000000000001/' });
+  const file = path.join(os.tmpdir(), `la-test-${process.pid}.xlsx`);
+  fs.writeFileSync(file, makeXlsx([
+    { name: 'DESCUBRIMIENTO', rows: [['Rendimiento general', ''], ['Impresiones', 5000], ['Miembros alcanzados', 2100]] },
+    { name: 'PUBLICACIONES PRINCIPALES', rows: [
+      ['Publicaciones principales por interacción', '', '', '', 'Publicaciones principales por impresiones'],
+      ['URL de la publicación', 'Fecha de publicación de la entrada', 'Interacciones', '', 'URL de la publicación', 'Fecha de publicación de la entrada', 'Impresiones'],
+      ['https://www.linkedin.com/feed/update/urn:li:activity:7300000000000000001', '10/03/2026', 120, '', 'https://www.linkedin.com/feed/update/urn:li:activity:7300000000000000001', '10/03/2026', 4000],
+      ['https://www.linkedin.com/feed/update/urn:li:activity:7300000000000000002', '05/04/2026', 15, '', 'https://www.linkedin.com/feed/update/urn:li:activity:7300000000000000002', '05/04/2026', 900],
+    ] },
+  ]));
+  const sheets = readXlsx(file);
+  assert.strictEqual(sheets.length, 2);
+  const r1 = importAnalytics(file);
+  assert.strictEqual(r1.posts_in_export, 2);
+  assert.strictEqual(r1.updated, 1);
+  assert.strictEqual(r1.added_without_text, 1);
+  const h = store.loadHistory();
+  const known = h.find((p) => p.text.startsWith('Comandos'));
+  assert.strictEqual(known.metrics.at(-1).impressions, 4000);
+  assert.strictEqual(known.metrics.at(-1).engagements, 120);
+  const added = h.find((p) => (p.url || '').includes('7300000000000000002'));
+  assert.ok(added && added.published_at.startsWith('2026-04-05'), 'day-first date in Spanish export');
+  const r2 = importAnalytics(file);
+  assert.strictEqual(r2.added_without_text, 0);
+  assert.strictEqual(store.loadHistory().length, h.length);
+  assert.strictEqual(store.loadHistory().find((p) => p.text.startsWith('Comandos')).metrics.length, known.metrics.length, 'same numbers are not logged twice');
+  fs.unlinkSync(file);
+});
+
+test('infographic: one page PDF with cards, rejects empty specs', () => {
+  reset();
+  const { makeInfographic } = require('../lib/carousel');
+  const out = path.join(os.tmpdir(), `la-info-${process.pid}.pdf`);
+  const r = makeInfographic({ title: 'Errores de Git', subtitle: 'y cómo arreglarlos', footer: 'Guárdalo', items: [
+    { title: 'Commit en la rama equivocada', body: 'git reset HEAD~1 --soft' }, { title: 'Mensaje mal escrito', body: 'git commit --amend' },
+    { title: 'Borré un archivo', body: 'git restore archivo' }, { title: 'Perdí un commit', body: 'git reflog' }] }, { output: out });
+  const pdf = fs.readFileSync(r.pdf || out, 'latin1');
+  assert.match(pdf, /^%PDF/);
+  assert.strictEqual((pdf.match(/\/Type \/Page\b/g) || []).length, 1);
+  assert.throws(() => makeInfographic({ title: 'x', items: [] }, { output: out }));
+  for (const f of [out, out.replace(/\.pdf$/, '.png')]) if (fs.existsSync(f)) fs.unlinkSync(f);
 });

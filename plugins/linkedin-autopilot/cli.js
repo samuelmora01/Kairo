@@ -34,6 +34,9 @@ Usage:
   linkedin-autopilot schedule <post.json>  Queue a post (JSON with text, publish_at, document, first_comment, follow_up_comment…); checks score and duplicates
   linkedin-autopilot token-check [--warn-days 7]   Exit 1 if the token expires soon (for CI alerts)
   linkedin-autopilot init-cloud <repo folder> --repo owner/name [--timezone America/Bogota]   Set up the cloud autopilot (GitHub Actions + weekly writer)
+  linkedin-autopilot infographic spec.json [--out img.png] [--theme dark]   One-page cheat-sheet image (PNG needs poppler's pdftoppm)
+  linkedin-autopilot import-analytics <export.xlsx>   Load LinkedIn's Analytics → Content export (real impressions per post)
+  linkedin-autopilot learn add --kind works|avoid|style|audience|fact --text "…" [--evidence "…"] | learn remove <id>
   linkedin-autopilot doctor                Health check
   linkedin-autopilot report                Performance report from logged metrics
 `;
@@ -155,6 +158,17 @@ async function main() {
     }
     case 'init-cloud':
       return print(require('./lib/cloud').initCloud({ dir: args._[1], dataRepo: args.repo, timezone: args.timezone, withData: !args['no-data'] }));
+    case 'infographic': {
+      const spec = JSON.parse(fs.readFileSync(args._[1], 'utf8'));
+      return print(require('./lib/carousel').makeInfographic(spec, { ...spec, output: args.out, ...(args.theme ? { theme: args.theme } : {}) }));
+    }
+    case 'import-analytics':
+      return print(require('./lib/analytics').importAnalytics(args._[1]));
+    case 'learn': {
+      if (args._[1] === 'add') return print(store.addLesson({ kind: args.kind, text: args.text, evidence: args.evidence, source: args.source || 'weekly writer' }));
+      if (args._[1] === 'remove') { store.removeLesson(args._[2]); return print({ removed: args._[2] }); }
+      return print(store.loadLessons());
+    }
     case 'train':
       return print(require('./lib/training').importTraining(args._[1]));
     case 'lessons':

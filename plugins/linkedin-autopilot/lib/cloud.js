@@ -8,7 +8,18 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 
-const SHAREABLE = ['lessons.json', 'history.json', 'queue.json', 'profile.md', 'voice-samples.md', 'settings.json', 'api-version.json'];
+const SHAREABLE = ['lessons.json', 'history.json', 'analytics.json', 'experiment.json', 'queue.json', 'profile.md', 'voice-samples.md', 'settings.json', 'api-version.json'];
+
+// Carousel vs single infographic image: the weekly writer alternates them until each has min_posts_each.
+const FORMAT_EXPERIMENT = {
+  name: 'carousel-vs-image',
+  status: 'running',
+  question: 'For cheat-sheets, does a PDF carousel or a single infographic image get more impressions?',
+  variants: { 'formato-carrusel': 'document (PDF carousel)', 'formato-imagen': 'image (one-page infographic)' },
+  metric: 'median impressions, posts older than 7 days',
+  min_posts_each: 4,
+  winner: null,
+};
 
 function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'samuelmora01/linkedin-autopilot', withData = true, timezone } = {}) {
   if (!dir) throw new Error('Give the folder of your (empty) private repository clone.');
@@ -16,6 +27,7 @@ function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'sam
   const data = path.join(root, 'data');
   fs.mkdirSync(path.join(root, '.github', 'workflows'), { recursive: true });
   fs.mkdirSync(path.join(data, 'media'), { recursive: true });
+  fs.mkdirSync(path.join(data, 'inbox', 'done'), { recursive: true });
   const tpl = (f) => fs.readFileSync(path.join(__dirname, '..', 'cloud', f), 'utf8');
   const written = [];
   const put = (rel, content, overwrite = true) => {
@@ -29,6 +41,8 @@ function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'sam
   put('WEEKLY_WRITER.md', tpl('weekly-writer.md').replaceAll('__DATA_REPO__', dataRepo).replaceAll('__PLUGIN_REPO__', pluginRepo));
   put('.gitignore', 'credentials.json\ndata/credentials.json\n*.tmp\nnode_modules/\n', false);
   put('data/media/.gitkeep', '', false);
+  put('data/inbox/done/.gitkeep', '', false);
+  put('data/experiment.json', JSON.stringify(FORMAT_EXPERIMENT, null, 2) + '\n', false);
   put('README.md', readme(dataRepo, pluginRepo), false);
 
   const copied = [];
@@ -77,10 +91,16 @@ ${steps(dataRepo).map((s, i) => `${i + 1}. ${s}`).join('\n')}
 LinkedIn tokens last 60 days. When the workflow fails with the token warning, create a new token
 and update the \`LINKEDIN_ACCESS_TOKEN\` secret and the \`LINKEDIN_TOKEN_EXPIRES_AT\` variable.
 
-## Every month (optional, improves the learning)
-LinkedIn → your profile → Analytics → Content → last 365 days → Export, and give the Excel to
-Claude with \`/linkedin-autopilot:train\`.
+## Every month (improves the learning)
+LinkedIn → your profile → Analytics → Content → last 365 days → Export, and upload the \`.xlsx\` to
+\`data/inbox/\` (GitHub → Add file → Upload files). The next weekly run imports the real
+impressions of every post, updates the lessons and moves the file to \`data/inbox/done/\`.
+
+## Format experiment
+\`data/experiment.json\` runs carousel vs single image: the writer alternates both (tags
+\`formato-carrusel\` / \`formato-imagen\`) and, with enough posts, records the winner as a lesson.
+Set \`"status": "done"\` to stop it.
 `;
 }
 
-module.exports = { initCloud };
+module.exports = { initCloud, FORMAT_EXPERIMENT };

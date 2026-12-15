@@ -216,6 +216,18 @@ const tools = [
     },
   },
   {
+    name: 'linkedin_make_infographic',
+    description: 'Render a one-page cheat-sheet image (1080×1350 style, PNG + PDF): a title, optional subtitle/footer and 2-10 items {title, body}. The single-image format for tools, commands and comparisons. Post the PNG with images: [png].',
+    inputSchema: obj({ title: { type: 'string' }, subtitle: { type: 'string' }, footer: { type: 'string', description: 'Short label bottom-right, e.g. "Guárdalo"' }, items: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, body: { type: 'string' } } } }, theme: { type: 'string' }, author_name: { type: 'string' }, author_handle: { type: 'string' }, output: { type: 'string', description: 'Absolute path of the .png/.pdf to write' } }, ['title', 'items']),
+    handler: async (a) => require('./lib/carousel').makeInfographic(a, a),
+  },
+  {
+    name: 'linkedin_import_analytics',
+    description: 'Import LinkedIn\'s own analytics export (profile → Analytics → Content → Export, .xlsx, Spanish or English): real impressions and interactions for every post, account totals and audience. Matches posts to the history by URL; safe to run every month. Then run linkedin_performance_report and update the lessons.',
+    inputSchema: obj({ path: { type: 'string', description: 'Absolute path of the .xlsx' } }, ['path']),
+    handler: async ({ path: p }) => require('./lib/analytics').importAnalytics(p),
+  },
+  {
     name: 'linkedin_init_cloud',
     description: 'Set up the 24/7 cloud autopilot in a clone of the user\'s PRIVATE GitHub repository: a GitHub Actions workflow that publishes the queue and follow-up comments every 20 min (no computer needed), the weekly-writer instructions for a scheduled Claude task, and a copy of the local lessons/history/profile (never the token). Then tell the user the next steps it returns.',
     inputSchema: obj({ dir: { type: 'string', description: 'Absolute path of the private repo clone' }, repo: { type: 'string', description: 'owner/name of that private repository' }, timezone: { type: 'string' }, with_data: { type: 'boolean', description: 'Copy local lessons, history, profile… (default true)' } }, ['dir', 'repo']),

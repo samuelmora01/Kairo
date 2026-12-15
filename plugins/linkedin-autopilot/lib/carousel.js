@@ -227,4 +227,71 @@ function makeCarousel(slides, opts = {}) {
   return { path: output, pages: slides.length, bytes: pdf.length, warnings };
 }
 
-module.exports = { makeCarousel, wrap, textWidth, clean, THEMES };
+/**
+ * One-page cheat-sheet ("infographic"): a title, an optional subtitle and 3-8
+ * items ({ title, body }) on a single 1080×1350 page — the single-image format.
+ * Writes a PDF and, when `pdftoppm` (poppler) is installed, a PNG next to it.
+ */
+function makeInfographic(spec, opts = {}) {
+  const items = spec.items || [];
+  if (items.length < 2 || items.length > 10) throw new Error('An infographic needs 2-10 items (5-8 reads best).');
+  const t = typeof opts.theme === 'object' && opts.theme ? { ...THEMES.blue, ...opts.theme } : THEMES[opts.theme || 'blue'];
+  if (!t) throw new Error(`Unknown theme ${opts.theme}.`);
+  const p = new Page();
+  const warnings = [];
+  const MI = 64; // tighter margin: more room for content
+  const fullW = W - 2 * MI;
+  p.rect(0, 0, W, H, t.bg);
+  p.rect(MI, 56, 110, 10, t.accent);
+  let y = 92;
+  const title = fit(spec.title || '', { maxW: fullW, maxH: 190, start: 72, min: 44, bold: true, leading: 1.1 });
+  y = drawBlock(p, title, MI, y, true, t.fg) + 14;
+  if (spec.subtitle) {
+    const sub = fit(spec.subtitle, { maxW: fullW, maxH: 70, start: 30, min: 22, bold: false });
+    y = drawBlock(p, sub, MI, y, false, t.muted) + 10;
+  }
+  y += 18;
+  const footY = H - 64 - 30;
+  const bottom = footY - 30;
+  const cols = items.length > 5 ? 2 : 1;
+  const rows = Math.ceil(items.length / cols);
+  const gap = 18;
+  const cardW = (fullW - (cols - 1) * gap) / cols;
+  const cardH = (bottom - y - (rows - 1) * gap) / rows;
+  items.forEach((it, i) => {
+    const cx = MI + (i % cols) * (cardW + gap);
+    const cy = y + Math.floor(i / cols) * (cardH + gap);
+    p.rect(cx, cy, cardW, cardH, t.card);
+    p.rect(cx, cy, 8, cardH, t.accent);
+    const pad = 26;
+    const head = fit(it.title || '', { maxW: cardW - 2 * pad, maxH: cardH * 0.45, start: cols === 1 ? 40 : 34, min: 22, bold: true, leading: 1.1 });
+    let yy = drawBlock(p, head, cx + pad, cy + pad, true, t.accent) + 10;
+    const bodyText = Array.isArray(it.body) ? it.body.join('\n') : (it.body || '');
+    if (bodyText) {
+      const body = fit(bodyText, { maxW: cardW - 2 * pad, maxH: cy + cardH - pad - yy, start: cols === 1 ? 30 : 26, min: 18, bold: false, leading: 1.25 });
+      drawBlock(p, body, cx + pad, yy, false, t.fg);
+      if (body.truncated) warnings.push(`item ${i + 1}: text cut — shorten it`);
+    }
+    if (head.truncated) warnings.push(`item ${i + 1}: title cut`);
+  });
+  if (opts.author_name) p.text(clean(opts.author_name), MI, footY, 26, true, t.fg);
+  if (opts.author_handle) p.text(clean(opts.author_handle), MI, footY + 32, 22, false, t.muted);
+  if (spec.footer) { const f = clean(spec.footer); p.text(f, W - MI - textWidth(f, 24, true), footY + 8, 24, true, t.accent); }
+  if (title.truncated) warnings.push('title cut');
+  const pdf = buildPdf([p.ops.join('\n')], { title: spec.title, author: opts.author_name });
+  const output = path.resolve(opts.output || path.join(require('./store').dataDir(), 'images', `infographic-${Date.now()}.pdf`));
+  const pdfPath = output.replace(/\.png$/i, '.pdf');
+  fs.mkdirSync(path.dirname(pdfPath), { recursive: true });
+  fs.writeFileSync(pdfPath, pdf);
+  let png = null;
+  try {
+    const base = pdfPath.replace(/\.pdf$/i, '');
+    require('child_process').execFileSync('pdftoppm', ['-png', '-r', '108', '-singlefile', pdfPath, base], { stdio: 'ignore' });
+    png = `${base}.png`;
+  } catch {
+    warnings.push('pdftoppm (poppler-utils) not found: only the PDF was written. Install poppler to get the PNG, or post the PDF as a one-page document.');
+  }
+  return { pdf: pdfPath, png, items: items.length, warnings };
+}
+
+module.exports = { makeCarousel, makeInfographic, wrap, textWidth, clean, THEMES };

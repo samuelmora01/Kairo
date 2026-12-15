@@ -9,7 +9,7 @@ argument-hint: "[topic, idea or rough draft]"
 Topic / draft: $ARGUMENTS
 
 1. `linkedin_status` (tell the user about any alerts). Load the `linkedin-growth` skill. Read `~/.linkedin-autopilot/profile.md` and `voice-samples.md` if they exist, and `linkedin_learn` (list): the user's lessons override the generic playbook — follow every `style` and `avoid` lesson and lean on the `works` ones. If there are no lessons and no voice samples, suggest `/linkedin-autopilot:train` once. No topic → propose 3 angles from their pillars and let them pick.
-2. Choose the format: framework / steps / list → **carousel**; story / opinion → **text**; event / behind the scenes → **image**.
+2. Choose the format: framework / steps / list → **carousel** (or a one-page **infographic** image with `linkedin_make_infographic` for a cheat-sheet of commands/tools); story / opinion → **text**; event / behind the scenes → **image**. If the lessons name a winning format, use it.
 3. Write **2 hook options** and the full post for the best one, in the user's voice. For a carousel also write the slides and render them with `linkedin_make_carousel`; show the slide titles.
 4. `linkedin_check_post` (pass `format`: image/carousel posts are judged as short captions) → rewrite until score ≥ 85 and no near-duplicate. Links go in `first_comment`. Add a `follow_up_comment` (a genuinely useful bonus tip, posted ~2.5 h later by the scheduler).
 5. Show: final text, format (+ PDF path), first comment, score, and the next good slot from `linkedin_suggest_slots`. Ask: publish now, schedule, or change something.

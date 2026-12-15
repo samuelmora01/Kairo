@@ -14,6 +14,7 @@ Goal: after this, `linkedin_learn list` + `voice-samples.md` + the history are e
 2. Get the material:
    - Pasted text or a file (a chat export, notes, posts) → read it all.
    - A link to a shared chat (ChatGPT, Gemini…) → those pages usually load only in a browser. If you can't read it, ask the user to open it, select all, copy and paste it here (or save it as a .txt/.md file and give you the path). Never guess its content.
+   - LinkedIn's analytics export (`.xlsx` from profile → Analytics → Content → Export, Spanish or English) → `linkedin_import_analytics`: real impressions for every post plus totals and audience. Then run `linkedin_performance_report` and turn what it proves into lessons.
    - Screenshots of LinkedIn analytics → read the numbers off them.
    - A training pack (.json with `lessons` / `past_posts` / `profile_md`) → `linkedin_import_training`, then show the summary and the lessons and skip to step 6.
    - Lots of old posts → also offer the LinkedIn export (`linkedin_import_archive`, see the setup skill).

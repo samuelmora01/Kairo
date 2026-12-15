@@ -63,13 +63,15 @@ También puedes pedirlo con tus palabras, por ejemplo: *"convierte este artícul
 - **GitHub Actions** (gratis) publica la cola cada 20 minutos y, unas 2,5 h después de cada post, publica un **comentario de seguimiento** con un consejo extra para mantenerlo vivo.
 - Una **tarea semanal de Claude** sigue `WEEKLY_WRITER.md`: lee tus lecciones y resultados, escribe la semana (con carruseles), revisa cada post (puntuación ≥ 85, sin duplicados, datos reales) y lo programa.
 - Tu token solo vive en un **secreto** de GitHub. Si está a punto de caducar, el workflow falla y GitHub te avisa por correo con 7 días de margen.
+- **Aprende de los números reales de LinkedIn**: una vez al mes sube la exportación de estadísticas (`.xlsx`, Estadísticas → Contenido → Exportar) a `data/inbox/`. La siguiente ejecución semanal importa las impresiones de cada post, añade y quita lecciones con esa evidencia y archiva el archivo.
+- **Experimento de formato**: `data/experiment.json` alterna un carrusel PDF y una infografía de una sola imagen para las chuletas, y guarda la ganadora como lección.
 - Modo de aprobación en `profile.md`: `autopilot`, `veto` (salen salvo que los borres de `data/queue.json`) o `review`.
 
 ## Límites (de LinkedIn, no del plugin)
 
 - Las apps gratuitas no pueden leer las estadísticas de un perfil personal, así que apuntas tú los números (`report` lo deja en un minuto).
 - La API no permite programar publicaciones, por eso el plugin guarda una cola: la publica tu ordenador (encendido) o GitHub Actions (modo nube).
-- Las apps gratuitas no pueden leer comentarios ni el feed, así que responder comentarios sigue siendo cosa tuya. Cada mes puedes exportar Estadísticas → Contenido y dárselo a `/linkedin-autopilot:train`.
+- Las apps gratuitas no pueden leer comentarios ni el feed, así que responder comentarios sigue siendo cosa tuya. Cada mes puedes exportar Estadísticas → Contenido y darle el `.xlsx` a `/linkedin-autopilot:report` (o dejarlo en `data/inbox/` en modo nube).
 
 ## Licencia
 
