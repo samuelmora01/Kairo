@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
+if (require.main === module) require('./lib/bootstrap').ensureProxy();
+
 const path = require('path');
 const fs = require('fs');
 const store = require('./lib/store');

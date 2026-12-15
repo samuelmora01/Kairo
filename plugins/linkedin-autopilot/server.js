@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
+if (require.main === module) require('./lib/bootstrap').ensureProxy();
+
 // Zero-dependency MCP server (JSON-RPC 2.0 over stdio, newline-delimited).
 
 const readline = require('readline');

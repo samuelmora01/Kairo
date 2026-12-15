@@ -151,6 +151,9 @@ async function v2(method, pathname, body) {
 // ---- identity -----------------------------------------------------------
 async function whoami() {
   const { res, text } = await raw('GET', `${API()}/v2/userinfo`, { rest: false });
+  if (res.status === 403) {
+    throw new LinkedInError('The token works but cannot tell LinkedIn who you are (it lacks the openid/profile scopes). In your app\'s Products tab add "Sign In with LinkedIn using OpenID Connect", then generate the token again with openid, profile, email AND w_member_social ticked.', 403, text);
+  }
   if (!res.ok) throw new LinkedInError(explain(res.status, text), res.status, text);
   const u = JSON.parse(text);
   const person_urn = `urn:li:person:${u.sub}`;

@@ -106,6 +106,8 @@ async function doctor() {
   const ok = (name, pass, detail) => checks.push({ check: name, ok: pass, detail });
   const major = Number(process.versions.node.split('.')[0]);
   ok('Node.js >= 18', major >= 18, process.versions.node);
+  const bs = require('./bootstrap');
+  if (bs.proxyConfigured()) ok('Proxy support', bs.nodeSupportsEnvProxy(), bs.nodeSupportsEnvProxy() ? 'HTTPS proxy detected and used' : `HTTPS proxy detected but Node ${process.versions.node} cannot use it: install Node 22.21+`);
   const st = store.tokenStatus();
   ok('LinkedIn token', st.ok, st.message);
   if (st.ok) {
