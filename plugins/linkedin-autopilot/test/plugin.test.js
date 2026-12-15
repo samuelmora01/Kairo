@@ -287,8 +287,20 @@ test('training: lessons and hand-added past posts feed the report', () => {
   assert.ok(r.by_weekday.every((g) => g.key !== 'undefined'));
   assert.ok(r.lessons.some((l) => l.startsWith('[works]')));
   assert.ok(p1.local_id.startsWith('past-'));
+  const pack = path.join(home, 'pack.json');
+  fs.writeFileSync(pack, JSON.stringify({ profile_md: '# Perfil\n', lessons: [{ kind: 'style', text: 'Corto y útil' }], past_posts: [{ text: 'Si estás empezando, estos comandos de Git te salvan la vida cada día.', published_at: '2026-03-16', format: 'image', result: 'ÉXITO', impressions: 20000 }] }));
+  const { importTraining } = require('../lib/training');
+  const t1 = importTraining(pack);
+  assert.deepStrictEqual([t1.lessons_added, t1.posts_added, t1.errors.length], [1, 1, 0]);
+  const t2 = importTraining(pack);
+  assert.deepStrictEqual([t2.lessons_added, t2.lessons_already_known, t2.posts_already_known], [0, 1, 1]);
+  assert.match(t2.profile, /up to date/);
+  assert.match(fs.readFileSync(path.join(home, 'voice-samples.md'), 'utf8'), /comandos de Git/);
+  const caption = '5 comandos de Docker que uso cada día 🐳\n\nCrear imágenes, levantar contenedores y ver logs.\n\n¿Cuál usas más?';
+  assert.ok(text.lintPost(caption, { format: 'image' }).score > text.lintPost(caption).score, 'short captions are fine on visual posts');
+  assert.ok(text.lintPost('**Negrita** que LinkedIn no pinta, con una pregunta al final?').warnings.some((w) => /Markdown bold/.test(w)));
   store.removeLesson(a.id);
-  assert.strictEqual(store.loadLessons().length, 0);
+  assert.strictEqual(store.loadLessons().length, 1);
 });
 
 test('scheduler launcher finds the plugin and runs the CLI', async () => {
@@ -318,7 +330,7 @@ test('MCP server speaks JSON-RPC over stdio', async () => {
   const byId = Object.fromEntries(out.map((m) => [m.id, m]));
   assert.strictEqual(byId[1].result.serverInfo.name, 'linkedin-autopilot');
   const names = byId[2].result.tools.map((t) => t.name);
-  for (const n of ['linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
+  for (const n of ['linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
   assert.ok(byId[2].result.tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
   assert.match(byId[3].result.content[0].text, /"score"/);
   assert.match(byId[4].result.content[0].text, /urn:li:share:/);

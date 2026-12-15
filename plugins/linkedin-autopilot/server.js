@@ -81,8 +81,8 @@ const tools = [
   {
     name: 'linkedin_check_post',
     description: 'Score a draft 0-100 against the growth playbook (hook, length, links, hashtags, closing question, bait, AI-sounding filler), check near-duplicates, and show the exact escaped text LinkedIn will receive. Does not publish. Rewrite until score ≥ 85.',
-    inputSchema: obj({ text: postProps.text }, ['text']),
-    handler: async ({ text: t }) => ({ ...text.lintPost(t), near_duplicate: planner.findDuplicate(t), commentary_sent_to_api: text.formatCommentary(t) }),
+    inputSchema: obj({ text: postProps.text, format: { type: 'string', enum: ['text', 'image', 'carousel', 'video', 'poll', 'article'], description: 'Post format: visual posts are judged with a short caption in mind' } }, ['text']),
+    handler: async ({ text: t, format }) => ({ ...text.lintPost(t, { format }), near_duplicate: planner.findDuplicate(t), commentary_sent_to_api: text.formatCommentary(t) }),
   },
   {
     name: 'linkedin_make_carousel',
@@ -125,7 +125,7 @@ const tools = [
     inputSchema: obj({ ...postProps, publish_at: { type: 'string', description: 'ISO 8601 with offset, e.g. 2026-12-16T08:00:00+01:00' } }, ['text', 'publish_at']),
     handler: async (args) => {
       guard(args);
-      const lint = text.lintPost(args.text);
+      const lint = text.lintPost(args.text, { format: formatOf(args) });
       const conflict = planner.gapConflict(new Date(args.publish_at));
       const queued = store.addToQueue(args);
       return { queued: { id: queued.id, publish_at: queued.publish_at }, score: lint.score, lint_warnings: lint.warnings, cadence_warning: conflict, scheduler_installed: system.schedulerInstalled() };
@@ -211,6 +211,12 @@ const tools = [
       const lessons = store.loadLessons();
       return { count: lessons.length, lessons, hint: lessons.length ? undefined : 'No lessons yet: run /linkedin-autopilot:train with past posts and their results.' };
     },
+  },
+  {
+    name: 'linkedin_import_training',
+    description: 'Load a training pack (JSON with lessons, past posts with results and an optional content profile), e.g. one built from the user\'s history in another chat. Safe to run twice: known lessons and posts are skipped. Show the user the summary and the lessons afterwards.',
+    inputSchema: obj({ path: { type: 'string', description: 'Absolute path to the .json training pack' } }, ['path']),
+    handler: async ({ path: p }) => require('./lib/training').importTraining(p),
   },
   {
     name: 'linkedin_add_past_post',

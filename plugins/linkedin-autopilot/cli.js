@@ -29,6 +29,8 @@ Usage:
   linkedin-autopilot uninstall-scheduler
   linkedin-autopilot carousel slides.json [--out deck.pdf] [--theme dark]   Render a carousel PDF
   linkedin-autopilot import <Shares.csv|export folder>   Import past posts (voice + baseline)
+  linkedin-autopilot train <pack.json>     Load a training pack (lessons + past posts + profile)
+  linkedin-autopilot lessons               What the plugin has learned about your posts
   linkedin-autopilot doctor                Health check
   linkedin-autopilot report                Performance report from logged metrics
 `;
@@ -121,6 +123,10 @@ async function main() {
     }
     case 'import':
       return print(require('./lib/archive').importArchive(args._[1]));
+    case 'train':
+      return print(require('./lib/training').importTraining(args._[1]));
+    case 'lessons':
+      return print(store.loadLessons().map((l) => `[${l.kind}] ${l.text}`));
     case 'report':
       return print(performanceReport());
     default:

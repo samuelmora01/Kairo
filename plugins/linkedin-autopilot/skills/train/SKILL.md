@@ -15,6 +15,7 @@ Goal: after this, `linkedin_learn list` + `voice-samples.md` + the history are e
    - Pasted text or a file (a chat export, notes, posts) → read it all.
    - A link to a shared chat (ChatGPT, Gemini…) → those pages usually load only in a browser. If you can't read it, ask the user to open it, select all, copy and paste it here (or save it as a .txt/.md file and give you the path). Never guess its content.
    - Screenshots of LinkedIn analytics → read the numbers off them.
+   - A training pack (.json with `lessons` / `past_posts` / `profile_md`) → `linkedin_import_training`, then show the summary and the lessons and skip to step 6.
    - Lots of old posts → also offer the LinkedIn export (`linkedin_import_archive`, see the setup skill).
    - Nothing → interview: their 3-5 best and 2-3 worst posts (text + impressions/reactions/comments + date if known), and what they think made the difference.
 3. Separate carefully, and ask when unsure:

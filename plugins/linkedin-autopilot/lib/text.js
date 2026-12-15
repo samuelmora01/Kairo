@@ -60,7 +60,9 @@ const FILLER = [
  * Heuristic review with a 0-100 score, so Claude gets concrete feedback
  * before anything is published. Weights follow the growth playbook.
  */
-function lintPost(text) {
+function lintPost(text, opts = {}) {
+  // Image/carousel/video posts: the visual carries the content, a short caption is fine.
+  const visual = ['image', 'multi_image', 'carousel', 'document', 'video'].includes(opts.format);
   const t = String(text ?? '');
   const lines = t.split('\n');
   const first = (lines.find((l) => l.trim()) || '').trim();
@@ -80,7 +82,11 @@ function lintPost(text) {
   if (/\d/.test(firstTwo)) strengths.push('Hook has a concrete number.');
   else score -= 3;
   if (/^(i |we |our |hoy quiero|quiero compartir|me complace|i'?m (excited|thrilled|happy) to|estoy (feliz|emocionad))/i.test(first)) minus(8, 'Hook starts with a generic opener ("I\'m excited to…", "Hoy quiero compartir…"): open with the result, the tension or the surprise instead.');
-  if (len < 300) minus(12, 'Very short: ~900-1,600 characters usually hold attention (dwell time) better.');
+  if (visual) {
+    if (len < 120) minus(6, 'Caption is very short even for a visual post: add the hook, 2-4 points and a question.');
+    else if (len > 1300) minus(4, 'Long caption for a visual post: let the image/carousel carry the detail.');
+    else strengths.push('Caption length suits a visual post.');
+  } else if (len < 300) minus(12, 'Very short: ~900-1,600 characters usually hold attention (dwell time) better.');
   else if (len < 700) minus(5, 'A bit short: add one concrete detail, example or number.');
   else if (len > 2400) minus(5, 'Very long: make sure every line earns its place.');
   else strengths.push('Good length for dwell time.');
@@ -96,6 +102,7 @@ function lintPost(text) {
   if (emojiLines > 5) minus(4, 'Many lines start with emoji: it reads like a template. Use a few at most.');
   const mentions = (t.match(/@\[/g) || []).length;
   if (mentions > 3) minus(6, 'Tags many people: only tag people who are in the story and will reply.');
+  if (/\*\*[^*\n]+\*\*|__[^_\n]+__/.test(t)) minus(5, 'Markdown bold (**text**) is not rendered by LinkedIn: the asterisks show literally. Remove them (or keep the line plain).');
   if (len > MAX_COMMENTARY) minus(40, `Over ${MAX_COMMENTARY} characters: LinkedIn will reject it.`);
 
   score = Math.max(0, Math.min(100, Math.round(score)));
