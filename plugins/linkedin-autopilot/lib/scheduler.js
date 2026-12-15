@@ -1,5 +1,6 @@
 'use strict';
 
+const path = require('path');
 const store = require('./store');
 const li = require('./linkedin');
 const planner = require('./planner');
@@ -34,9 +35,10 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
   for (const item of due) {
     store.updateQueueItem(item.id, { status: 'publishing', attempt_at: new Date().toISOString() });
     try {
-      const r = await li.createPost(item);
+      const r = await li.createPost(withMediaPaths(item));
       store.updateQueueItem(item.id, { status: 'published', post_urn: r.post_urn, url: r.url, published_at: new Date().toISOString() });
-      store.recordPublished({ local_id: item.id, post_urn: r.post_urn, url: r.url, text: item.text, format: formatOf(item), tags: item.tags || [], hook: firstLine(item.text), scheduled_for: item.publish_at });
+      const followUp = item.follow_up_comment ? { text: item.follow_up_comment, due_at: new Date(Date.now() + (item.follow_up_after_minutes ?? 150) * 60000).toISOString(), status: 'pending' } : undefined;
+      store.recordPublished({ local_id: item.id, post_urn: r.post_urn, url: r.url, text: item.text, format: formatOf(item), tags: item.tags || [], hook: firstLine(item.text), scheduled_for: item.publish_at, ...(followUp ? { follow_up: followUp } : {}) });
       if (r.first_comment_error) system.addAlert(`Post ${item.id} published but the first comment failed: ${r.first_comment_error}`);
       results.push({ id: item.id, ok: true, ...r });
     } catch (e) {
@@ -48,12 +50,38 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
     }
   }
 
+  // Follow-up comments: a second, useful comment a couple of hours later keeps
+  // the post alive in the feed while people are still reacting.
+  const followUps = [];
+  const hist = store.loadHistory();
+  for (const h of hist) {
+    if (!h.follow_up || h.follow_up.status !== 'pending' || new Date(h.follow_up.due_at) > now || !h.post_urn) continue;
+    try {
+      await li.comment(h.post_urn, h.follow_up.text);
+      h.follow_up.status = 'done';
+      h.follow_up.done_at = new Date().toISOString();
+      followUps.push({ post: h.post_urn, ok: true });
+    } catch (e) {
+      h.follow_up.attempts = (h.follow_up.attempts || 0) + 1;
+      if (h.follow_up.attempts >= 3) { h.follow_up.status = 'failed'; system.addAlert(`Follow-up comment on ${h.post_urn} failed: ${e.message}`); }
+      h.follow_up.last_error = e.message;
+      followUps.push({ post: h.post_urn, ok: false, error: e.message });
+    }
+  }
+  if (followUps.length) store.writeJson('history.json', hist);
+
   const st = store.tokenStatus();
   if (st.days_left !== undefined && st.days_left <= 7 && store.loadQueue().some((x) => x.status === 'scheduled')) {
     const already = store.readJson('alerts.json', []).some((a) => a.message.startsWith('Token') && Date.now() - new Date(a.at) < 86400000);
     if (!already) system.addAlert(`Token expires in ${st.days_left} days: reconnect with /linkedin-autopilot:setup.`);
   }
-  return { checked_at: now.toISOString(), published: results.filter((r) => r.ok).length, results };
+  return { checked_at: now.toISOString(), published: results.filter((r) => r.ok).length, results, follow_up_comments: followUps };
+}
+
+// Queue files can live in a git repo: media paths relative to the data folder.
+function withMediaPaths(item) {
+  const abs = (p) => (p && !path.isAbsolute(p) ? path.join(store.dataDir(), p) : p);
+  return { ...item, images: item.images && item.images.map(abs), document: abs(item.document), video: abs(item.video), article_thumbnail: abs(item.article_thumbnail) };
 }
 
 function formatOf(item) {
@@ -70,4 +98,4 @@ function firstLine(text) {
   return String(text || '').split('\n').find((l) => l.trim()) || '';
 }
 
-module.exports = { publishDue, formatOf, firstLine };
+module.exports = { publishDue, formatOf, firstLine, withMediaPaths };

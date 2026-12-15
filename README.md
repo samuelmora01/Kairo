@@ -55,11 +55,21 @@ LinkedIn tokens last **60 days** and self-serve apps get no refresh tokens, so y
 | `/linkedin-autopilot:plan-week [n] [autopilot]` | Writes a whole week (stories, carousels, opinions, proof) and queues it at the best slots |
 | `/linkedin-autopilot:report` | Logs your numbers and gives you 3 concrete changes for next week |
 | `/linkedin-autopilot:train [posts, chat, notes, pack.json]` | Teaches it what works for *you*: saves your real posts with their numbers, your voice and concrete lessons that every future post follows. Also loads a ready-made training pack (`linkedin-autopilot train pack.json`) |
+| `/linkedin-autopilot:cloud` | Sets up the 24/7 cloud autopilot (below) |
 | `/linkedin-autopilot:setup` | Connect, reconnect, voice import, scheduler |
 
 You can also just ask, for example: *"turn this article into a carousel and schedule it for Tuesday morning"*.
 
-### Fully automatic
+### Fully automatic, in the cloud (no computer needed)
+
+`/linkedin-autopilot:cloud` (or `linkedin-autopilot init-cloud <folder> --repo you/private-repo`) turns a **private** GitHub repository into your autopilot:
+
+- **GitHub Actions** (free) publishes the queue every 20 minutes and posts each post's **follow-up comment** ~2.5 h later, so the post stays alive while people react. It always runs the latest plugin version.
+- A **weekly Claude scheduled task** follows `WEEKLY_WRITER.md`: it reads your lessons and results, writes the week (cheat-sheet carousels included), checks every post (score ≥ 85, no duplicates, real facts) and queues it.
+- Your token lives only in a GitHub **secret**. If it is about to expire, the workflow fails and GitHub emails you 7 days ahead.
+- Approval mode in `profile.md`: `autopilot`, `veto` (posts go out unless you delete them from `data/queue.json`) or `review`.
+
+### Fully automatic, on your computer
 
 The scheduler publishes the queue every 10 minutes. To have the week written by itself too, add a weekly job:
 
@@ -75,11 +85,13 @@ The `linkedin-autopilot` command is on your PATH inside Claude Code. Elsewhere, 
 status | auth | doctor | post "text" [--image f.png] [--document deck.pdf] [--first-comment "..."] [--dry-run]
 check "text" | queue | slots [n] | publish-due | install-scheduler | uninstall-scheduler
 carousel slides.json [--out deck.pdf] [--theme dark] | import <Shares.csv|folder> | report
+schedule week.json [--min-score 85] | train pack.json | lessons | token-check [--warn-days 7]
+init-cloud <repo folder> --repo owner/name [--timezone America/Bogota]
 ```
 
 ## MCP tools
 
-`linkedin_status` · `linkedin_connect` · `linkedin_check_post` · `linkedin_make_carousel` · `linkedin_publish_post` · `linkedin_suggest_slots` · `linkedin_settings` · `linkedin_schedule_post` · `linkedin_queue` · `linkedin_queue_update` · `linkedin_publish_due` · `linkedin_install_scheduler` · `linkedin_doctor` · `linkedin_import_archive` · `linkedin_comment` · `linkedin_delete_post` · `linkedin_log_metrics` · `linkedin_history` · `linkedin_performance_report` · `linkedin_learn` · `linkedin_add_past_post` · `linkedin_import_training`
+`linkedin_status` · `linkedin_connect` · `linkedin_check_post` · `linkedin_make_carousel` · `linkedin_publish_post` · `linkedin_suggest_slots` · `linkedin_settings` · `linkedin_schedule_post` · `linkedin_queue` · `linkedin_queue_update` · `linkedin_publish_due` · `linkedin_install_scheduler` · `linkedin_doctor` · `linkedin_import_archive` · `linkedin_comment` · `linkedin_delete_post` · `linkedin_log_metrics` · `linkedin_history` · `linkedin_performance_report` · `linkedin_learn` · `linkedin_add_past_post` · `linkedin_import_training` · `linkedin_init_cloud`
 
 ## How it works
 
@@ -95,7 +107,8 @@ It is built from LinkedIn's official documentation:
 ### Limits (LinkedIn's, not the plugin's)
 
 - Self-serve apps can't read personal-profile analytics, so you type the numbers in (`report` makes it a one-minute job).
-- The API can't schedule member posts, hence the local queue and the OS scheduler. Your computer must be on at publish time.
+- The API can't schedule member posts, hence the queue: published by your OS scheduler (computer on) or by GitHub Actions (cloud setup).
+- Self-serve apps can't read comments or the feed, so replying to comments stays with you. Every month you can export Analytics → Content and give the Excel to `/linkedin-autopilot:train`.
 - Video captions and thumbnails are not uploaded yet.
 
 ## Development
@@ -112,7 +125,7 @@ claude plugin validate ./plugins/linkedin-autopilot
 claude --plugin-dir ./plugins/linkedin-autopilot
 ```
 
-The 17 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel PDF validity, archive import, training lessons, the scheduler launcher and the MCP protocol.
+The 18 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel PDF validity, archive import, training lessons, the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher and the MCP protocol.
 
 ## License
 

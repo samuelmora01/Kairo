@@ -51,14 +51,25 @@ El acceso dura **60 días**. Después vuelves a conectar, que lleva un minuto, y
 | `/linkedin-autopilot:plan-week [n] [autopilot]` | Escribe la semana entera y la programa en las mejores horas |
 | `/linkedin-autopilot:report` | Apunta tus números y te da 3 cambios concretos para la semana siguiente |
 | `/linkedin-autopilot:train [posts, chat, notas, pack.json]` | Le enseña lo que te funciona *a ti*: guarda tus posts reales con sus números, tu voz y lecciones concretas que cumple en cada post nuevo. También carga un paquete de entrenamiento ya preparado (.json) |
+| `/linkedin-autopilot:cloud` | Monta el piloto automático 24/7 en la nube (abajo) |
 | `/linkedin-autopilot:setup` | Conectar, reconectar, importar tu voz y activar la publicación automática |
 
 También puedes pedirlo con tus palabras, por ejemplo: *"convierte este artículo en un carrusel y prográmalo para el martes por la mañana"*.
 
+## Piloto automático en la nube (sin tu ordenador)
+
+`/linkedin-autopilot:cloud` convierte un repositorio **privado** de GitHub en tu piloto automático:
+
+- **GitHub Actions** (gratis) publica la cola cada 20 minutos y, unas 2,5 h después de cada post, publica un **comentario de seguimiento** con un consejo extra para mantenerlo vivo.
+- Una **tarea semanal de Claude** sigue `WEEKLY_WRITER.md`: lee tus lecciones y resultados, escribe la semana (con carruseles), revisa cada post (puntuación ≥ 85, sin duplicados, datos reales) y lo programa.
+- Tu token solo vive en un **secreto** de GitHub. Si está a punto de caducar, el workflow falla y GitHub te avisa por correo con 7 días de margen.
+- Modo de aprobación en `profile.md`: `autopilot`, `veto` (salen salvo que los borres de `data/queue.json`) o `review`.
+
 ## Límites (de LinkedIn, no del plugin)
 
 - Las apps gratuitas no pueden leer las estadísticas de un perfil personal, así que apuntas tú los números (`report` lo deja en un minuto).
-- La API no permite programar publicaciones, por eso el plugin guarda una cola y tu ordenador la publica. Tiene que estar encendido a la hora de publicar.
+- La API no permite programar publicaciones, por eso el plugin guarda una cola: la publica tu ordenador (encendido) o GitHub Actions (modo nube).
+- Las apps gratuitas no pueden leer comentarios ni el feed, así que responder comentarios sigue siendo cosa tuya. Cada mes puedes exportar Estadísticas → Contenido y dárselo a `/linkedin-autopilot:train`.
 
 ## Licencia
 

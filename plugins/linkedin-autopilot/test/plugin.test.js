@@ -226,6 +226,57 @@ test('queue: publishes due posts one per run, reschedules very late ones, logs m
   assert.strictEqual(rep.by_tag[0].key, 'liderazgo');
 });
 
+test('cloud autopilot: relative media, follow-up comments, schedule CLI, init-cloud', async () => {
+  reset();
+  planner.saveSettings({ max_late_hours: 3, min_gap_hours: 1, days: [0, 1, 2, 3, 4, 5, 6] });
+  // a carousel stored inside the data folder, referenced by a relative path (as in a git repo)
+  fs.mkdirSync(path.join(home, 'media'), { recursive: true });
+  require('../lib/carousel').makeCarousel([{ title: 'Comandos de Git' }, { title: 'git switch', body: 'Cambia de rama' }], { output: path.join(home, 'media', 'git.pdf') });
+  const item = store.addToQueue({ text: 'Comandos de Git que uso cada día\n\n¿Cuál usas más?', document: 'media/git.pdf', document_title: 'Git', publish_at: new Date(Date.now() - 60000).toISOString(), follow_up_comment: 'Bonus: git switch - vuelve a la rama anterior.', follow_up_after_minutes: 0 });
+  calls.length = 0;
+  const r1 = await publishDue();
+  assert.strictEqual(r1.published, 1, JSON.stringify(r1));
+  assert.ok(calls.some((c) => c.url.includes('initializeUpload')), 'document uploaded from the relative path');
+  const h = store.loadHistory().find((x) => x.local_id === item.id);
+  assert.strictEqual(h.follow_up.status, 'pending');
+  const r2 = await publishDue({ now: new Date(Date.now() + 1000) });
+  assert.strictEqual(r2.follow_up_comments.length, 1);
+  assert.ok(r2.follow_up_comments[0].ok);
+  assert.strictEqual(store.loadHistory().find((x) => x.local_id === item.id).follow_up.status, 'done');
+  const r3 = await publishDue({ now: new Date(Date.now() + 2000) });
+  assert.strictEqual(r3.follow_up_comments.length, 0, 'follow-up posted once');
+
+  // schedule CLI refuses low scores and missing media, queues good posts
+  const cli = path.join(__dirname, '..', 'cli.js');
+  const run = (args) => new Promise((res) => require('node:child_process').execFile(process.execPath, [cli, ...args], { env: process.env }, (err, out, errOut) => res({ code: err ? err.code : 0, out, errOut })));
+  const spec = path.join(home, 'week.json');
+  fs.writeFileSync(spec, JSON.stringify([{ text: 'x', publish_at: new Date(Date.now() + 86400000).toISOString() }]));
+  assert.notStrictEqual((await run(['schedule', spec, '--min-score', '85'])).code, 0);
+  fs.writeFileSync(spec, JSON.stringify([{ text: '5 comandos de Docker que uso cada día\n\nImágenes, contenedores y logs.\n\n¿Cuál usas más?', document: 'media/missing.pdf', publish_at: new Date(Date.now() + 86400000).toISOString() }]));
+  assert.match((await run(['schedule', spec])).errOut, /Media not found/);
+  fs.writeFileSync(spec, JSON.stringify([{ text: '5 comandos de Docker que uso cada día\n\nImágenes, contenedores y logs.\n\n¿Cuál usas más?', document: 'media/git.pdf', publish_at: new Date(Date.now() + 86400000).toISOString() }]));
+  const ok = await run(['schedule', spec, '--min-score', '60']);
+  assert.strictEqual(ok.code, 0, ok.errOut);
+  assert.strictEqual(store.loadQueue().filter((x) => x.status === 'scheduled').length, 1);
+
+  // token-check fails when the env token is about to expire
+  const tc = await new Promise((res) => require('node:child_process').execFile(process.execPath, [cli, 'token-check'], { env: { ...process.env, LINKEDIN_TOKEN_EXPIRES_AT: new Date(Date.now() + 2 * 86400000).toISOString() } }, (err) => res(err ? err.code : 0)));
+  assert.strictEqual(tc, 1);
+
+  // init-cloud builds the private data repo, never copying the token
+  store.saveCredentials({ access_token: 'secret-token' });
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'li-cloud-'));
+  const ic = require('../lib/cloud').initCloud({ dir: repo, dataRepo: 'me/li-data', timezone: 'America/Bogota' });
+  assert.ok(fs.existsSync(path.join(repo, '.github/workflows/linkedin-autopilot.yml')));
+  assert.match(fs.readFileSync(path.join(repo, 'WEEKLY_WRITER.md'), 'utf8'), /me\/li-data/);
+  assert.ok(ic.copied_from_local_data.includes('history.json'));
+  assert.ok(!fs.existsSync(path.join(repo, 'data', 'credentials.json')));
+  const all = fs.readdirSync(repo, { recursive: true }).map((f) => path.join(repo, f)).filter((f) => fs.statSync(f).isFile());
+  assert.ok(all.every((f) => !fs.readFileSync(f, 'utf8').includes('secret-token')), 'token never written');
+  assert.strictEqual(JSON.parse(fs.readFileSync(path.join(repo, 'data/settings.json'), 'utf8')).timezone, 'America/Bogota');
+  fs.unlinkSync(store.file('credentials.json'));
+});
+
 test('expired token is refused before calling LinkedIn', async () => {
   const saved = process.env.LINKEDIN_ACCESS_TOKEN;
   delete process.env.LINKEDIN_ACCESS_TOKEN;
@@ -330,7 +381,7 @@ test('MCP server speaks JSON-RPC over stdio', async () => {
   const byId = Object.fromEntries(out.map((m) => [m.id, m]));
   assert.strictEqual(byId[1].result.serverInfo.name, 'linkedin-autopilot');
   const names = byId[2].result.tools.map((t) => t.name);
-  for (const n of ['linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
+  for (const n of ['linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
   assert.ok(byId[2].result.tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
   assert.match(byId[3].result.content[0].text, /"score"/);
   assert.match(byId[4].result.content[0].text, /urn:li:share:/);

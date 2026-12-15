@@ -31,6 +31,9 @@ Usage:
   linkedin-autopilot import <Shares.csv|export folder>   Import past posts (voice + baseline)
   linkedin-autopilot train <pack.json>     Load a training pack (lessons + past posts + profile)
   linkedin-autopilot lessons               What the plugin has learned about your posts
+  linkedin-autopilot schedule <post.json>  Queue a post (JSON with text, publish_at, document, first_comment, follow_up_comment…); checks score and duplicates
+  linkedin-autopilot token-check [--warn-days 7]   Exit 1 if the token expires soon (for CI alerts)
+  linkedin-autopilot init-cloud <repo folder> --repo owner/name [--timezone America/Bogota]   Set up the cloud autopilot (GitHub Actions + weekly writer)
   linkedin-autopilot doctor                Health check
   linkedin-autopilot report                Performance report from logged metrics
 `;
@@ -123,6 +126,35 @@ async function main() {
     }
     case 'import':
       return print(require('./lib/archive').importArchive(args._[1]));
+    case 'schedule': {
+      const spec = JSON.parse(fs.readFileSync(args._[1], 'utf8'));
+      const items = Array.isArray(spec) ? spec : [spec];
+      const planner = require('./lib/planner');
+      const out = [];
+      for (const it of items) {
+        if (!it.text || !it.publish_at) throw new Error('Each post needs text and publish_at.');
+        const { formatOf, withMediaPaths } = require('./lib/scheduler');
+        const lint = lintPost(it.text, { format: formatOf(it) });
+        const minScore = Number(args['min-score'] || 0);
+        if (lint.score < minScore) throw new Error(`Score ${lint.score} < ${minScore} for "${lint.hook}": ${lint.warnings.join(' | ')}`);
+        const dup = it.allow_duplicate ? null : planner.findDuplicate(it.text);
+        if (dup) throw new Error(`Near-duplicate (${Math.round(dup.score * 100)}%) of ${dup.where} post ${dup.ref}: rewrite it.`);
+        const m = withMediaPaths(it);
+        for (const p of [].concat(m.images || [], m.document || [], m.video || [])) if (!fs.existsSync(p)) throw new Error(`Media not found: ${p}`);
+        const q = store.addToQueue(it);
+        out.push({ id: q.id, publish_at: q.publish_at, score: lint.score, cadence_warning: planner.gapConflict(new Date(q.publish_at)) });
+      }
+      return print(out);
+    }
+    case 'token-check': {
+      const st = store.tokenStatus();
+      const warn = Number(args['warn-days'] || 7);
+      print(st);
+      if (!st.ok || (st.days_left !== undefined && st.days_left <= warn)) process.exitCode = 1;
+      return;
+    }
+    case 'init-cloud':
+      return print(require('./lib/cloud').initCloud({ dir: args._[1], dataRepo: args.repo, timezone: args.timezone, withData: !args['no-data'] }));
     case 'train':
       return print(require('./lib/training').importTraining(args._[1]));
     case 'lessons':

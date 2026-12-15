@@ -17,9 +17,9 @@ const pkg = require('./package.json');
 
 const postProps = {
   text: { type: 'string', description: 'Post text, written plainly (max 3,000 characters). "#tag" becomes a real hashtag and "@[Name](urn:li:person:ID)" a real mention; everything else is escaped automatically.' },
-  images: { type: 'array', items: { type: 'string' }, description: 'Absolute paths of 1-20 JPG/PNG/GIF images.' },
+  images: { type: 'array', items: { type: 'string' }, description: 'Paths of 1-20 JPG/PNG/GIF images (absolute, or relative to the data folder).' },
   alt_texts: { type: 'array', items: { type: 'string' }, description: 'Alt text per image, same order (<120 chars).' },
-  document: { type: 'string', description: 'Absolute path of a PDF/PPTX/DOCX shown as a swipeable carousel — the format with the most dwell time. Make one with linkedin_make_carousel.' },
+  document: { type: 'string', description: 'Path (absolute, or relative to the data folder) of a PDF/PPTX/DOCX shown as a swipeable carousel — the format with the most dwell time. Make one with linkedin_make_carousel.' },
   document_title: { type: 'string', description: 'Title shown on the carousel.' },
   video: { type: 'string', description: 'Absolute path of an MP4 (native video).' },
   video_title: { type: 'string' },
@@ -34,6 +34,8 @@ const postProps = {
   visibility: { type: 'string', enum: ['PUBLIC', 'CONNECTIONS'], description: 'Default PUBLIC.' },
   tags: { type: 'array', items: { type: 'string' }, description: 'Your labels (content pillar) for the performance report.' },
   allow_duplicate: { type: 'boolean', description: 'Skip the near-duplicate check.' },
+  follow_up_comment: { type: 'string', description: 'A second comment posted automatically ~2.5 h later by the scheduler (an extra tip, the "part 2", a question back to readers). Keeps the post alive while people still react. Never a link-dump or "like if…" bait.' },
+  follow_up_after_minutes: { type: 'number', description: 'Delay for follow_up_comment, default 150.' },
 };
 
 function guard(args, excludeId) {
@@ -103,7 +105,8 @@ const tools = [
     handler: async (args) => {
       guard(args);
       const r = await li.createPost(args);
-      if (!args.dry_run && r.post_urn) store.recordPublished({ post_urn: r.post_urn, url: r.url, text: args.text, format: formatOf(args), tags: args.tags || [], hook: firstLine(args.text) });
+      const follow_up = args.follow_up_comment ? { text: args.follow_up_comment, due_at: new Date(Date.now() + (args.follow_up_after_minutes ?? 150) * 60000).toISOString(), status: 'pending' } : undefined;
+      if (!args.dry_run && r.post_urn) store.recordPublished({ post_urn: r.post_urn, url: r.url, text: args.text, format: formatOf(args), tags: args.tags || [], hook: firstLine(args.text), ...(follow_up ? { follow_up } : {}) });
       return r;
     },
   },
@@ -211,6 +214,12 @@ const tools = [
       const lessons = store.loadLessons();
       return { count: lessons.length, lessons, hint: lessons.length ? undefined : 'No lessons yet: run /linkedin-autopilot:train with past posts and their results.' };
     },
+  },
+  {
+    name: 'linkedin_init_cloud',
+    description: 'Set up the 24/7 cloud autopilot in a clone of the user\'s PRIVATE GitHub repository: a GitHub Actions workflow that publishes the queue and follow-up comments every 20 min (no computer needed), the weekly-writer instructions for a scheduled Claude task, and a copy of the local lessons/history/profile (never the token). Then tell the user the next steps it returns.',
+    inputSchema: obj({ dir: { type: 'string', description: 'Absolute path of the private repo clone' }, repo: { type: 'string', description: 'owner/name of that private repository' }, timezone: { type: 'string' }, with_data: { type: 'boolean', description: 'Copy local lessons, history, profile… (default true)' } }, ['dir', 'repo']),
+    handler: async ({ dir, repo, timezone, with_data = true }) => require('./lib/cloud').initCloud({ dir, dataRepo: repo, timezone, withData: with_data }),
   },
   {
     name: 'linkedin_import_training',

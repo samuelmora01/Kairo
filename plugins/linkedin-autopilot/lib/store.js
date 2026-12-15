@@ -45,7 +45,7 @@ function loadCredentials() {
   const saved = readJson('credentials.json', null);
   const envToken = envValue('LINKEDIN_ACCESS_TOKEN');
   if (envToken) {
-    return { access_token: envToken, source: 'env', expires_at: saved && saved.access_token === envToken ? saved.expires_at : null, person_urn: saved && saved.access_token === envToken ? saved.person_urn : null };
+    return { access_token: envToken, source: 'env', expires_at: envValue('LINKEDIN_TOKEN_EXPIRES_AT') || (saved && saved.access_token === envToken ? saved.expires_at : null), person_urn: saved && saved.access_token === envToken ? saved.person_urn : null };
   }
   if (saved && saved.access_token) return { ...saved, source: 'file' };
   return null;
