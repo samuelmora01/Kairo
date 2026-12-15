@@ -18,19 +18,15 @@
 
 ## Empieza en 3 pasos (unos 3 minutos)
 
-**1. Instala el plugin.** En Claude Code:
+**1. Instala el plugin** con un solo comando en tu terminal:
 
 ```bash
-claude plugin marketplace add samuelmora01/linkedin-autopilot
-```
-
-```bash
-claude plugin install linkedin-autopilot@linkedin-autopilot
+claude plugin marketplace add samuelmora01/linkedin-autopilot && claude plugin install linkedin-autopilot@linkedin-autopilot
 ```
 
 En la extensión de VS Code: escribe `/plugins`, en **Marketplaces** añade `samuelmora01/linkedin-autopilot` e instala **linkedin-autopilot** desde **Plugins**. Necesitas Node.js 18 o superior.
 
-**2. Conecta LinkedIn.** Escribe `/linkedin-autopilot:setup`. Se abre una página que te lleva paso a paso, con un botón para cada pantalla de LinkedIn: creas la app gratis, activas 2 productos, pegas tu token (se comprueba al momento y nunca pasa por el chat) y rellenas tu perfil en 30 segundos.
+**2. Conecta LinkedIn.** Abre Claude: te ofrece conectarlo solo (o escribe `/linkedin-autopilot:setup`). Se abre una página que te lleva paso a paso, con un botón para cada pantalla de LinkedIn: creas la app gratis, activas 2 productos, pegas tu token (se comprueba al momento y nunca pasa por el chat) y rellenas tu perfil en 30 segundos.
 
 **3. Publica.** Escribe `/linkedin-autopilot:post` y tu idea, por ejemplo `/linkedin-autopilot:post 5 comandos de Git que todo junior debería saber`.
 
