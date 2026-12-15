@@ -142,7 +142,7 @@ async function main() {
         const m = withMediaPaths(it);
         for (const p of [].concat(m.images || [], m.document || [], m.video || [])) if (!fs.existsSync(p)) throw new Error(`Media not found: ${p}`);
         const q = store.addToQueue(it);
-        out.push({ id: q.id, publish_at: q.publish_at, score: lint.score, cadence_warning: planner.gapConflict(new Date(q.publish_at)) });
+        out.push({ id: q.id, publish_at: q.publish_at, score: lint.score, cadence_warning: planner.gapConflict(new Date(q.publish_at), q.id) });
       }
       return print(out);
     }

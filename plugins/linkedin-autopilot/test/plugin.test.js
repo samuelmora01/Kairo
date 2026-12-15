@@ -268,6 +268,7 @@ test('cloud autopilot: relative media, follow-up comments, schedule CLI, init-cl
   fs.writeFileSync(spec, JSON.stringify([{ text: '5 comandos de Docker que uso cada día\n\nImágenes, contenedores y logs.\n\n¿Cuál usas más?', document: 'media/git.pdf', publish_at: new Date(Date.now() + 86400000).toISOString() }]));
   const ok = await run(['schedule', spec, '--min-score', '60']);
   assert.strictEqual(ok.code, 0, ok.errOut);
+  assert.strictEqual(JSON.parse(ok.out)[0].cadence_warning, null, 'a post does not conflict with itself');
   assert.strictEqual(store.loadQueue().filter((x) => x.status === 'scheduled').length, 1);
 
   // token-check fails when the env token is about to expire
