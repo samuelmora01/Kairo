@@ -12,6 +12,9 @@ const DEFAULTS = {
   min_gap_hours: 18,
   max_late_hours: 3,
   duplicate_threshold: 0.6,
+  posts_per_week: 3,
+  // MM-DD dates nobody reads LinkedIn on (holidays): never suggested.
+  skip_dates: ['12-24', '12-25', '12-31', '01-01'],
 };
 
 function settings() {
@@ -74,6 +77,8 @@ function suggestSlots(count = 4, { from = new Date(), horizonDays = 21 } = {}) {
   for (let i = 0; i <= horizonDays; i++) {
     const day = localParts(new Date(from.getTime() + i * 86400000), s.timezone);
     if (!s.days.includes(day.dow)) continue;
+    const mmdd = `${String(day.m).padStart(2, '0')}-${String(day.d).padStart(2, '0')}`;
+    if ((s.skip_dates || []).includes(mmdd)) continue;
     for (const slot of s.slots) {
       const [hh, mm] = slot.split(':').map(Number);
       const when = zonedToUtc(day.y, day.m, day.d, hh, mm, s.timezone);
@@ -82,15 +87,20 @@ function suggestSlots(count = 4, { from = new Date(), horizonDays = 21 } = {}) {
       const slotRank = s.slots.indexOf(slot);
       let score = 100 - dayRank * 6 - slotRank * 4 - i * 0.8;
       score += (perf.day[day.dow] || 0) + (perf.hour[hh] || 0);
-      cands.push({ when, score });
+      cands.push({ when, score, week: Math.floor(i / 7) });
     }
   }
-  cands.sort((a, b) => b.score - a.score);
+  // Fill the nearest weeks first (best slots inside each week), so a strong
+  // weekday never pushes the next posts weeks away.
+  cands.sort((a, b) => a.week - b.week || b.score - a.score);
   const gap = s.min_gap_hours * 3600000;
   const taken = busyTimes();
+  const perWeek = Math.max(1, Number(s.posts_per_week) || 3);
+  const inWeek = (w) => [...taken.filter((t) => Math.floor((t - from.getTime()) / 604800000) === w), ...picked.filter((p) => p.week === w)].length;
   const picked = [];
   for (const c of cands) {
     if (picked.length >= count) break;
+    if (inWeek(c.week) >= perWeek) continue;
     if ([...taken, ...picked.map((p) => p.when)].some((t) => Math.abs(t - c.when) < gap)) continue;
     picked.push(c);
   }

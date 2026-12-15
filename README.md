@@ -125,7 +125,7 @@ claude plugin validate ./plugins/linkedin-autopilot
 claude --plugin-dir ./plugins/linkedin-autopilot
 ```
 
-The 18 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel PDF validity, archive import, training lessons, the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher and the MCP protocol.
+The 19 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel PDF validity, archive import, training lessons, the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher and the MCP protocol.
 
 ## License
 

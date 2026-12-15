@@ -197,6 +197,17 @@ test('slot suggestions respect days, slots and the minimum gap', () => {
   assert.strictEqual(slots[0].publish_at, '2026-12-15T08:00:00+01:00');
 });
 
+test('slot suggestions fill the nearest weeks first and skip holidays', () => {
+  reset();
+  planner.saveSettings({ timezone: 'America/Bogota', slots: ['07:30'], days: [4, 2, 6, 1], min_gap_hours: 48, posts_per_week: 2 });
+  const slots = planner.suggestSlots(4, { from: new Date('2026-12-15T15:00:00Z') }); // Tue
+  const dates = slots.map((s) => s.publish_at.slice(0, 10));
+  assert.ok(!dates.includes('2026-12-24') && !dates.includes('2026-12-31'), dates.join());
+  assert.strictEqual(dates[0], '2026-12-17');
+  assert.ok(new Date(slots[1].publish_at) - new Date(slots[0].publish_at) < 7 * 86400000, 'second post in the first week, not weeks later');
+  planner.saveSettings({ posts_per_week: 3, skip_dates: ['12-24', '12-25', '12-31', '01-01'] });
+});
+
 test('duplicate detection blocks near-identical posts', () => {
   reset();
   const base = 'Perdí a mi mayor cliente porque respondía tarde y prometía plazos imposibles. La lección fue escuchar antes de prometer.';
