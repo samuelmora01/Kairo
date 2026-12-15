@@ -9,7 +9,7 @@ argument-hint: "[number of posts] [autopilot]"
 Arguments: $ARGUMENTS (number of posts, default from profile.md or 4; `autopilot` = queue without asking).
 
 1. `linkedin_status` → stop if not connected or expired; relay alerts. If `scheduler_installed` is false, say posts will not go out by themselves and offer `linkedin_install_scheduler`.
-2. Read `~/.linkedin-autopilot/profile.md` (if missing, ask the content-profile questions from `setup` first) and `voice-samples.md`.
+2. Read `~/.linkedin-autopilot/profile.md` (if missing, ask the content-profile questions from `setup` first) and `voice-samples.md`, and `linkedin_learn` (list). Plan around the `works` lessons and never break a `style` or `avoid` one.
 3. Load `linkedin-growth`. Run `linkedin_performance_report` and `linkedin_history` (limit 15): reuse what wins; never repeat a recent topic or hook.
 4. `linkedin_suggest_slots` with count = number of posts.
 5. Plan the mix across pillars: 1 story/lesson · 1 framework as **carousel** · 1 opinion/contrarian · 1 proof (result, case, behind the scenes). More posts → more stories and carousels.

@@ -40,6 +40,7 @@ function performanceReport() {
   }
 
   const d = (r) => new Date(r.h.published_at);
+  const dated = rows.filter((r) => r.h.published_at && !Number.isNaN(d(r).getTime()));
   const len = (r) => { const n = [...(r.h.text || '')].length; return n < 600 ? '<600' : n < 1200 ? '600-1199' : n < 1800 ? '1200-1799' : '1800+'; };
   const top = [...rows].sort((a, b) => b.m.impressions - a.m.impressions);
 
@@ -47,12 +48,13 @@ function performanceReport() {
     posts_with_metrics: rows.length,
     median_impressions: median(rows.map((r) => r.m.impressions)),
     by_format: group(rows, (r) => r.h.format),
-    by_weekday: group(rows, (r) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d(r).getDay()]),
-    by_hour_local: group(rows, (r) => String(d(r).getHours()).padStart(2, '0') + ':00'),
+    by_weekday: group(dated, (r) => ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d(r).getDay()]),
+    by_hour_local: group(dated, (r) => String(d(r).getHours()).padStart(2, '0') + ':00'),
     by_length: group(rows, len),
     by_tag: group(rows.flatMap((r) => (r.h.tags || []).map((t) => ({ ...r, tag: t }))), (r) => r.tag),
     top_hooks: top.slice(0, 5).map((r) => ({ impressions: r.m.impressions, rate: r.rate, hook: r.h.hook, url: r.h.url })),
     worst_hooks: top.slice(-3).reverse().map((r) => ({ impressions: r.m.impressions, rate: r.rate, hook: r.h.hook })),
+    lessons: store.loadLessons().map((l) => `[${l.kind}] ${l.text}`),
     note: 'engagement rate = (reactions + 3×comments + 2×reposts + 3×saves) / impressions. Groups with 1-2 posts are anecdotes, not trends.',
   };
 }

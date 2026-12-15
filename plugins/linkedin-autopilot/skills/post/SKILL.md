@@ -8,10 +8,11 @@ argument-hint: "[topic, idea or rough draft]"
 
 Topic / draft: $ARGUMENTS
 
-1. `linkedin_status` (tell the user about any alerts). Load the `linkedin-growth` skill. Read `~/.linkedin-autopilot/profile.md` and `voice-samples.md` if they exist. No topic → propose 3 angles from their pillars and let them pick.
+1. `linkedin_status` (tell the user about any alerts). Load the `linkedin-growth` skill. Read `~/.linkedin-autopilot/profile.md` and `voice-samples.md` if they exist, and `linkedin_learn` (list): the user's lessons override the generic playbook — follow every `style` and `avoid` lesson and lean on the `works` ones. If there are no lessons and no voice samples, suggest `/linkedin-autopilot:train` once. No topic → propose 3 angles from their pillars and let them pick.
 2. Choose the format: framework / steps / list → **carousel**; story / opinion → **text**; event / behind the scenes → **image**.
 3. Write **2 hook options** and the full post for the best one, in the user's voice. For a carousel also write the slides and render them with `linkedin_make_carousel`; show the slide titles.
 4. `linkedin_check_post` → rewrite until score ≥ 85 and no near-duplicate. Links go in `first_comment`.
 5. Show: final text, format (+ PDF path), first comment, score, and the next good slot from `linkedin_suggest_slots`. Ask: publish now, schedule, or change something.
 6. Only after explicit approval (or autopilot in profile.md): now → `linkedin_publish_post`; later → `linkedin_schedule_post` with the slot's `publish_at`. Pass `tags` = pillar. If scheduling and `scheduler_installed` is false, offer `linkedin_install_scheduler`.
-7. Give the post URL and the first-60-minutes routine (be online, reply to every comment with substance, leave 5-10 thoughtful comments on bigger creators' posts in the niche).
+7. If the user corrects the draft in a way that is a lasting preference ("never use emojis", "shorter"), save it with `linkedin_learn` (kind style/avoid).
+8. Give the post URL and the first-60-minutes routine (be online, reply to every comment with substance, leave 5-10 thoughtful comments on bigger creators' posts in the niche).

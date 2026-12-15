@@ -50,6 +50,7 @@ El acceso dura **60 días**. Después vuelves a conectar, que lleva un minuto, y
 | `/linkedin-autopilot:post <idea>` | Un post con 2 ganchos a elegir, en el formato adecuado y puntuado; cuando lo apruebas, lo publica o lo programa |
 | `/linkedin-autopilot:plan-week [n] [autopilot]` | Escribe la semana entera y la programa en las mejores horas |
 | `/linkedin-autopilot:report` | Apunta tus números y te da 3 cambios concretos para la semana siguiente |
+| `/linkedin-autopilot:train [posts, chat, notas]` | Le enseña lo que te funciona *a ti*: guarda tus posts reales con sus números, tu voz y lecciones concretas que cumple en cada post nuevo |
 | `/linkedin-autopilot:setup` | Conectar, reconectar, importar tu voz y activar la publicación automática |
 
 También puedes pedirlo con tus palabras, por ejemplo: *"convierte este artículo en un carrusel y prográmalo para el martes por la mañana"*.

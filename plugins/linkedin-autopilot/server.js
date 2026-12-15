@@ -60,6 +60,7 @@ const tools = [
         connection: st, profile, data_dir: store.dataDir(),
         content_profile: require('fs').existsSync(store.file('profile.md')) ? store.file('profile.md') : null,
         voice_samples: require('fs').existsSync(store.file('voice-samples.md')) ? store.file('voice-samples.md') : null,
+        lessons: store.loadLessons().length,
         queue: { scheduled: q.filter((x) => x.status === 'scheduled').length, failed: q.filter((x) => x.status === 'failed').length, next: q.find((x) => x.status === 'scheduled')?.publish_at || null },
         scheduler_installed: system.schedulerInstalled(),
         alerts: system.takeAlerts(),
@@ -199,6 +200,33 @@ const tools = [
     description: 'Published posts with their logged metrics (most recent first).',
     inputSchema: obj({ limit: { type: 'number' }, include_imported: { type: 'boolean' } }),
     handler: async ({ limit = 20, include_imported }) => store.loadHistory().filter((h) => include_imported || !h.imported).slice(-limit).reverse().map((h) => ({ post_urn: h.post_urn, url: h.url, published_at: h.published_at, format: h.format, tags: h.tags, hook: h.hook, latest_metrics: (h.metrics || []).at(-1) || null })),
+  },
+  {
+    name: 'linkedin_learn',
+    description: 'The plugin\'s memory of what works for THIS user. list → read before writing or planning any post and obey it (lessons beat the generic playbook). add → save one short, concrete lesson the user taught you or the numbers proved (kinds: works, avoid, style, audience, fact), with the evidence. remove → delete one by id when the user says it is wrong or outdated.',
+    inputSchema: obj({ action: { type: 'string', enum: ['list', 'add', 'remove'] }, kind: { type: 'string', enum: store.LESSON_KINDS }, text: { type: 'string', description: 'One concrete rule, e.g. "Posts that open with a real number from a client project get 3x impressions"' }, evidence: { type: 'string', description: 'Why: metrics, user feedback, post reference' }, source: { type: 'string', description: 'Where it came from: user, report, chat import…' }, id: { type: 'string' } }, ['action']),
+    handler: async ({ action, id, ...l }) => {
+      if (action === 'add') return store.addLesson(l);
+      if (action === 'remove') { store.removeLesson(id); return { removed: id }; }
+      const lessons = store.loadLessons();
+      return { count: lessons.length, lessons, hint: lessons.length ? undefined : 'No lessons yet: run /linkedin-autopilot:train with past posts and their results.' };
+    },
+  },
+  {
+    name: 'linkedin_add_past_post',
+    description: 'Add one of the user\'s past LinkedIn posts by hand (pasted text, from a screenshot or another chat), with its numbers if known. It feeds the performance report, slot learning, duplicate check and, with voice_sample, the voice file. Use for each real published post when training the plugin; never for drafts that were not published.',
+    inputSchema: obj({ text: { type: 'string', description: 'The full published text' }, published_at: { type: 'string', description: 'ISO date/time if known' }, url: { type: 'string' }, format: { type: 'string', enum: ['text', 'image', 'carousel', 'video', 'poll', 'article'] }, tags: { type: 'array', items: { type: 'string' }, description: 'pillar/topic' }, impressions: { type: 'number' }, reactions: { type: 'number' }, comments: { type: 'number' }, reposts: { type: 'number' }, saves: { type: 'number' }, notes: { type: 'string', description: 'What the user said about how it went' }, voice_sample: { type: 'boolean', description: 'Also append it to voice-samples.md (default true)' } }, ['text']),
+    handler: async ({ text: t, published_at, url, format, tags, notes, voice_sample = true, ...m }) => {
+      const metrics = Object.fromEntries(Object.entries(m).filter(([, v]) => typeof v === 'number'));
+      const e = store.addPastPost({ text: t, published_at, url, format, tags, notes, metrics });
+      if (voice_sample) {
+        const fs = require('fs');
+        const f = store.file('voice-samples.md');
+        if (!fs.existsSync(f)) fs.writeFileSync(f, '# Voice samples\n\nReal posts by the user. Match their vocabulary, sentence length, tone and formatting — not their topics.\n');
+        fs.appendFileSync(f, `\n## ${e.local_id} (${(e.published_at || 'undated').slice(0, 10)}${metrics.impressions != null ? `, ${metrics.impressions} impressions` : ''})\n\n${e.text}\n`);
+      }
+      return { saved: true, id: e.local_id, has_metrics: e.metrics.length > 0, total_past_posts: store.loadHistory().filter((h) => h.imported).length };
+    },
   },
   {
     name: 'linkedin_performance_report',

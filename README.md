@@ -54,6 +54,7 @@ LinkedIn tokens last **60 days** and self-serve apps get no refresh tokens, so y
 | `/linkedin-autopilot:post <idea>` | One post: 2 hook options, the right format (text, carousel or image), scored, then published or scheduled after you approve |
 | `/linkedin-autopilot:plan-week [n] [autopilot]` | Writes a whole week (stories, carousels, opinions, proof) and queues it at the best slots |
 | `/linkedin-autopilot:report` | Logs your numbers and gives you 3 concrete changes for next week |
+| `/linkedin-autopilot:train [posts, chat, notes]` | Teaches it what works for *you*: saves your real posts with their numbers, your voice and concrete lessons that every future post follows |
 | `/linkedin-autopilot:setup` | Connect, reconnect, voice import, scheduler |
 
 You can also just ask, for example: *"turn this article into a carousel and schedule it for Tuesday morning"*.
@@ -78,7 +79,7 @@ carousel slides.json [--out deck.pdf] [--theme dark] | import <Shares.csv|folder
 
 ## MCP tools
 
-`linkedin_status` · `linkedin_connect` · `linkedin_check_post` · `linkedin_make_carousel` · `linkedin_publish_post` · `linkedin_suggest_slots` · `linkedin_settings` · `linkedin_schedule_post` · `linkedin_queue` · `linkedin_queue_update` · `linkedin_publish_due` · `linkedin_install_scheduler` · `linkedin_doctor` · `linkedin_import_archive` · `linkedin_comment` · `linkedin_delete_post` · `linkedin_log_metrics` · `linkedin_history` · `linkedin_performance_report`
+`linkedin_status` · `linkedin_connect` · `linkedin_check_post` · `linkedin_make_carousel` · `linkedin_publish_post` · `linkedin_suggest_slots` · `linkedin_settings` · `linkedin_schedule_post` · `linkedin_queue` · `linkedin_queue_update` · `linkedin_publish_due` · `linkedin_install_scheduler` · `linkedin_doctor` · `linkedin_import_archive` · `linkedin_comment` · `linkedin_delete_post` · `linkedin_log_metrics` · `linkedin_history` · `linkedin_performance_report` · `linkedin_learn` · `linkedin_add_past_post`
 
 ## How it works
 
@@ -111,7 +112,7 @@ claude plugin validate ./plugins/linkedin-autopilot
 claude --plugin-dir ./plugins/linkedin-autopilot
 ```
 
-The 16 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel PDF validity, archive import, the scheduler launcher and the MCP protocol.
+The 17 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel PDF validity, archive import, training lessons, the scheduler launcher and the MCP protocol.
 
 ## License
 

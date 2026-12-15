@@ -120,7 +120,55 @@ function logMetrics(postRef, metrics) {
   return item;
 }
 
+// ---- lessons (what the user taught the plugin works or fails) -----------
+const LESSON_KINDS = ['works', 'avoid', 'style', 'audience', 'fact'];
+
+function loadLessons() {
+  return readJson('lessons.json', []);
+}
+
+function addLesson({ kind, text, evidence, source }) {
+  if (!LESSON_KINDS.includes(kind)) throw new Error(`kind must be one of: ${LESSON_KINDS.join(', ')}`);
+  if (!text || !String(text).trim()) throw new Error('text is required');
+  const lessons = loadLessons();
+  const norm = (x) => String(x).toLowerCase().replace(/\s+/g, ' ').trim();
+  const same = lessons.find((l) => l.kind === kind && norm(l.text) === norm(text));
+  if (same) {
+    if (evidence) same.evidence = [same.evidence, evidence].filter(Boolean).join(' | ');
+    same.updated_at = new Date().toISOString();
+    writeJson('lessons.json', lessons);
+    return { ...same, duplicate: true };
+  }
+  const entry = { id: crypto.randomUUID().slice(0, 6), kind, text: String(text).trim(), ...(evidence ? { evidence } : {}), ...(source ? { source } : {}), created_at: new Date().toISOString() };
+  lessons.push(entry);
+  writeJson('lessons.json', lessons);
+  return entry;
+}
+
+function removeLesson(id) {
+  const lessons = loadLessons();
+  const next = lessons.filter((l) => l.id !== id);
+  if (next.length === lessons.length) throw new Error(`No lesson with id ${id}.`);
+  writeJson('lessons.json', next);
+}
+
+/** A past post the user shares by hand (pasted text, screenshots, another chat). */
+function addPastPost({ text, published_at, url, format = 'text', tags = [], metrics, notes }) {
+  if (!text || text.trim().length < 20) throw new Error('text is required (the full post).');
+  const h = loadHistory();
+  const norm = (x) => String(x).replace(/\s+/g, ' ').trim();
+  if (h.some((x) => x.text && norm(x.text) === norm(text))) throw new Error('This post is already in the history.');
+  const when = published_at ? new Date(published_at) : null;
+  if (when && Number.isNaN(when.getTime())) throw new Error(`Invalid published_at: ${published_at}`);
+  const m = metrics && Object.keys(metrics).length ? [{ at: new Date().toISOString(), ...metrics }] : [];
+  const entry = { imported: true, local_id: 'past-' + crypto.randomUUID().slice(0, 6), published_at: when ? when.toISOString() : null, url: url || null, text: text.trim(), format, tags, hook: text.split('\n').find((l) => l.trim()), metrics: m, ...(notes ? { notes } : {}) };
+  h.push(entry);
+  writeJson('history.json', h);
+  return entry;
+}
+
 module.exports = {
+  LESSON_KINDS, loadLessons, addLesson, removeLesson, addPastPost,
   dataDir, file, readJson, writeJson, envValue,
   loadCredentials, saveCredentials, tokenStatus,
   loadQueue, saveQueue, addToQueue, updateQueueItem, removeFromQueue,

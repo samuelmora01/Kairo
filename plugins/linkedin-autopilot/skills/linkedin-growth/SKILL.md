@@ -5,7 +5,7 @@ description: Playbook for writing LinkedIn posts that earn impressions and reach
 
 # LinkedIn growth playbook
 
-Write in the user's language and voice: read `~/.linkedin-autopilot/profile.md` and, if it exists, `~/.linkedin-autopilot/voice-samples.md` (their real past posts — copy their vocabulary, sentence length, humour and formatting, never their topics). A post that sounds like a template or like AI loses trust and reach. The goal is **impressions that come from genuine attention**: LinkedIn's feed ranks posts by predicted *dwell time*, *meaningful comments* and *relevance to the author's expertise*. Tricks that fake engagement get demoted.
+Before anything else, call `linkedin_learn` (list): those are lessons from THIS user's real results and feedback, and they win over anything in this playbook. Write in the user's language and voice: read `~/.linkedin-autopilot/profile.md` and, if it exists, `~/.linkedin-autopilot/voice-samples.md` (their real past posts — copy their vocabulary, sentence length, humour and formatting, never their topics). A post that sounds like a template or like AI loses trust and reach. The goal is **impressions that come from genuine attention**: LinkedIn's feed ranks posts by predicted *dwell time*, *meaningful comments* and *relevance to the author's expertise*. Tricks that fake engagement get demoted.
 
 ## What the ranking rewards (2025-2026 consensus)
 1. **Dwell time.** People stop and read for a while → wider distribution. Readable, skimmable, substantive posts and document carousels do best.
@@ -65,4 +65,4 @@ Headline = who you help + how + proof. Banner with the same promise. Featured se
 Run `linkedin_check_post` and rewrite until **score ≥ 85** and no near-duplicate. Then verify: hook < 140 chars and specific · one idea · short lines · concrete details/numbers · no link in body · ≤3 hashtags · specific closing question · sounds like a human (the user), not a brochure.
 
 ## Learning loop
-After 48-72 h ask the user for impressions, reactions, comments, reposts (and saves if visible) and store them with `linkedin_log_metrics`. Every week, run `linkedin_performance_report` and double down on the formats, hooks, days and pillars with the highest *median* impressions. With fewer than ~10 posts, treat differences as noise.
+After 48-72 h ask the user for impressions, reactions, comments, reposts (and saves if visible) and store them with `linkedin_log_metrics`. Every week, run `linkedin_performance_report` and double down on the formats, hooks, days and pillars with the highest *median* impressions. With fewer than ~10 posts, treat differences as noise. Turn every clear result or user feedback into a lesson with `linkedin_learn`, so the next session knows it.

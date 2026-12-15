@@ -99,7 +99,7 @@ function suggestSlots(count = 4, { from = new Date(), horizonDays = 21 } = {}) {
 
 // Bonus points for weekdays/hours that beat your median (needs ≥3 posts each).
 function learnedWeights() {
-  const rows = store.loadHistory().filter((h) => h.metrics && h.metrics.length && !h.imported);
+  const rows = store.loadHistory().filter((h) => h.metrics && h.metrics.length && h.published_at);
   const out = { day: {}, hour: {} };
   if (rows.length < 8) return out;
   const tz = settings().timezone;

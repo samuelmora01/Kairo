@@ -271,6 +271,26 @@ test('imports LinkedIn data export (Shares.csv) into history and voice samples',
   assert.strictEqual(importArchive(f).added_to_history, 0, 'idempotent');
 });
 
+test('training: lessons and hand-added past posts feed the report', () => {
+  const store = require('../lib/store');
+  const { performanceReport } = require('../lib/report');
+  const a = store.addLesson({ kind: 'works', text: 'Historias con un número real en la primera línea', evidence: 'post 1: 12k' });
+  const b = store.addLesson({ kind: 'works', text: 'historias con un número real  en la primera línea', evidence: 'post 2: 9k' });
+  assert.ok(b.duplicate);
+  assert.match(store.loadLessons().find((l) => l.id === a.id).evidence, /12k \| post 2/);
+  assert.throws(() => store.addLesson({ kind: 'nope', text: 'x' }), /kind/);
+  const p1 = store.addPastPost({ text: 'Ayer cerré mi primer cliente con un mensaje de 3 líneas. Esto fue lo que escribí…', published_at: '2026-11-03T08:30:00-05:00', format: 'text', tags: ['ventas'], metrics: { impressions: 12000, reactions: 210, comments: 40 } });
+  store.addPastPost({ text: 'Undated post with no exact day but real numbers anyway, kept for the report.', metrics: { impressions: 900 } });
+  assert.throws(() => store.addPastPost({ text: 'Ayer cerré mi primer cliente con un mensaje de 3 líneas. Esto fue lo que escribí…' }), /already/);
+  const r = performanceReport();
+  assert.ok(r.top_hooks.some((h) => h.impressions === 12000));
+  assert.ok(r.by_weekday.every((g) => g.key !== 'undefined'));
+  assert.ok(r.lessons.some((l) => l.startsWith('[works]')));
+  assert.ok(p1.local_id.startsWith('past-'));
+  store.removeLesson(a.id);
+  assert.strictEqual(store.loadLessons().length, 0);
+});
+
 test('scheduler launcher finds the plugin and runs the CLI', async () => {
   const launcher = system.writeLauncher();
   // async: the fake API lives in this process and must keep serving
@@ -298,7 +318,7 @@ test('MCP server speaks JSON-RPC over stdio', async () => {
   const byId = Object.fromEntries(out.map((m) => [m.id, m]));
   assert.strictEqual(byId[1].result.serverInfo.name, 'linkedin-autopilot');
   const names = byId[2].result.tools.map((t) => t.name);
-  for (const n of ['linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
+  for (const n of ['linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
   assert.ok(byId[2].result.tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
   assert.match(byId[3].result.content[0].text, /"score"/);
   assert.match(byId[4].result.content[0].text, /urn:li:share:/);
