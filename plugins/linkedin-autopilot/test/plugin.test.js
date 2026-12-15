@@ -12,7 +12,7 @@ const { spawn, execFileSync } = require('node:child_process');
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'li-autopilot-'));
 process.env.LINKEDIN_AUTOPILOT_HOME = home;
-process.env.LINKEDIN_ACCESS_TOKEN = 'test-token';
+process.env.LINKEDIN_ACCESS_TOKEN = 'test-token-0123456789abcdefghijklmnop';
 process.env.LINKEDIN_MEDIA_WAIT_MS = '3000';
 process.env.LINKEDIN_POLL_MS = '10';
 process.env.LINKEDIN_BACKOFF_MS = '1';
@@ -34,7 +34,7 @@ function startFake() {
         calls.push({ method: req.method, url: req.url, headers: req.headers, body, bytes: buf.length });
         const base = `http://127.0.0.1:${server.address().port}`;
         const json = (status, obj, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(obj ? JSON.stringify(obj) : ''); };
-        if (req.headers.authorization !== 'Bearer test-token') return json(401, { message: 'bad token' });
+        if (req.headers.authorization !== 'Bearer test-token-0123456789abcdefghijklmnop') return json(401, { message: 'bad token' });
         if (mode.fail503Once) { mode.fail503Once = false; return json(503, { message: 'try later' }); }
         if (req.url === '/v2/userinfo') return json(200, { sub: 'abc123', name: 'Test User', email: 't@example.com' });
         if (req.url.startsWith('/upload/')) return json(201, null, { etag: `etag-${req.url}` });
@@ -276,7 +276,7 @@ test('cloud autopilot: relative media, follow-up comments, schedule CLI, init-cl
   assert.strictEqual(tc, 1);
 
   // init-cloud builds the private data repo, never copying the token
-  store.saveCredentials({ access_token: 'secret-token' });
+  store.saveCredentials({ access_token: 'secret-token-0123456789abcdefghijklmnop' });
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'li-cloud-'));
   const ic = require('../lib/cloud').initCloud({ dir: repo, dataRepo: 'me/li-data', timezone: 'America/Bogota' });
   assert.ok(fs.existsSync(path.join(repo, '.github/workflows/linkedin-autopilot.yml')));
@@ -292,7 +292,7 @@ test('cloud autopilot: relative media, follow-up comments, schedule CLI, init-cl
 test('expired token is refused before calling LinkedIn', async () => {
   const saved = process.env.LINKEDIN_ACCESS_TOKEN;
   delete process.env.LINKEDIN_ACCESS_TOKEN;
-  store.saveCredentials({ access_token: 'old', expires_at: new Date(Date.now() - 1000).toISOString() });
+  store.saveCredentials({ access_token: 'old-token-0123456789abcdefghijklmnopq', expires_at: new Date(Date.now() - 1000).toISOString() });
   await assert.rejects(li.createPost({ text: 'hola' }), /EXPIRED/);
   process.env.LINKEDIN_ACCESS_TOKEN = '${user_config.access_token}'; // unset plugin option
   assert.strictEqual(store.loadCredentials().source, 'file');
@@ -526,10 +526,10 @@ test('generate-image calls Gemini without text in the picture; render-pending fi
     assert.ok(w.results[0].waiting_for_key);
     assert.ok(!store.loadQueue().find((x) => x.id === q.id).render.done);
 
-    process.env.GEMINI_API_KEY = 'gem-key';
+    process.env.GEMINI_API_KEY = 'gem-key-0123456789abcdefghijklmnopqrs';
     const r = await ig.renderPending();
     assert.strictEqual(r.rendered, 1, JSON.stringify(r));
-    assert.strictEqual(seen[0].key, 'gem-key');
+    assert.strictEqual(seen[0].key, 'gem-key-0123456789abcdefghijklmnopqrs');
     assert.match(seen[0].url, /gemini-2\.5-flash-image:generateContent$/);
     const prompt = seen[0].body.contents[0].parts[0].text;
     assert.match(prompt, /glowing laptop/);
@@ -576,7 +576,7 @@ test('full AI design: proofread, typo sent back for correction, fallback to exac
   });
   await new Promise((r) => g.listen(0, '127.0.0.1', r));
   process.env.GEMINI_API_BASE = `http://127.0.0.1:${g.address().port}`;
-  process.env.GEMINI_API_KEY = 'k';
+  process.env.GEMINI_API_KEY = 'k-0123456789abcdefghijklmnopqrstuvwxyz';
   fs.mkdirSync(path.join(home, 'brand'), { recursive: true });
   fs.writeFileSync(path.join(home, 'brand', 'style-1.png'), tinyPng());
   const ig = require('../lib/imagegen');
@@ -634,4 +634,25 @@ test('setup page: locked by its key, connects the token, saves the profile in on
     assert.strictEqual(store.readJson('credentials.json').gemini_api_key, 'gem-123', 'reconnecting keeps the image key');
     assert.ok(w.wizardStatus().finished);
   } finally { w.stopWizard(); }
+});
+
+test('placeholder secrets: nothing is published or rendered without art, posts keep waiting', async () => {
+  reset();
+  const real = process.env.LINKEDIN_ACCESS_TOKEN;
+  process.env.LINKEDIN_ACCESS_TOKEN = 'LINKEDIN_ACCESS_TOKEN';
+  process.env.GEMINI_API_KEY = 'GEMINI_API_KEY';
+  try {
+    assert.strictEqual(store.tokenStatus().ok, false);
+    assert.ok(store.tokenStatus().placeholder);
+    const q = store.addToQueue({ text: 'Post que debe esperar a un token real', publish_at: new Date(Date.now() - 60000).toISOString() });
+    const before = calls.length;
+    const r = await publishDue({ max: 5 });
+    assert.match(r.blocked, /not a real token/);
+    assert.strictEqual(calls.length, before, 'no API call');
+    assert.strictEqual(store.loadQueue().find((x) => x.id === q.id).status, 'scheduled');
+    const ig = require('../lib/imagegen');
+    const art = store.addToQueue({ text: 'Con imagen', publish_at: new Date(Date.now() + 3 * 86400000).toISOString(), render: { kind: 'carousel', slides: [{ title: 'A', image_prompt: 'x' }, { title: 'B' }] } });
+    const rr = await ig.renderPending();
+    assert.ok(rr.results.find((x) => x.id === art.id).waiting_for_key, 'fake Gemini key = wait, not plain design');
+  } finally { process.env.LINKEDIN_ACCESS_TOKEN = real; delete process.env.GEMINI_API_KEY; }
 });

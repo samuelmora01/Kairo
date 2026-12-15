@@ -30,6 +30,14 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
     }
   }
 
+  // No usable token: publish nothing (posts stay scheduled; token-check makes the run fail and GitHub emails).
+  const tok = store.tokenStatus();
+  if (!tok.ok) {
+    const waiting = store.loadQueue().filter((x) => x.status === 'scheduled' && new Date(x.publish_at) <= now);
+    if (waiting.length) system.addAlert(`${waiting.length} post(s) due but not published: ${tok.message}`);
+    return { checked_at: now.toISOString(), published: 0, blocked: tok.message, results, follow_up_comments: [] };
+  }
+
   // At most `max` posts per run: never dump a backlog on the feed at once.
   const due = store.loadQueue().filter((x) => x.status === 'scheduled' && new Date(x.publish_at) <= now).slice(0, max);
   for (let item of due) {
@@ -54,7 +62,14 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
       results.push({ id: item.id, ok: true, ...r });
     } catch (e) {
       const attempts = (item.attempts || 0) + 1;
-      const fatal = e.status === 401 || e.status === 403 || e.status === 422 || attempts >= 3 || !e.status;
+      if (e.status === 401) {
+        // Bad/expired token: the post itself is fine — keep it scheduled and stop this run.
+        store.updateQueueItem(item.id, { status: 'scheduled', last_error: e.message });
+        system.addAlert(`Post ${item.id} not published: LinkedIn rejected the token (401). Renew it.`);
+        results.push({ id: item.id, ok: false, error: e.message, will_retry: true });
+        break;
+      }
+      const fatal = e.status === 403 || e.status === 422 || attempts >= 3 || !e.status;
       store.updateQueueItem(item.id, { status: fatal ? 'failed' : 'scheduled', attempts, last_error: e.message });
       if (fatal) system.addAlert(`Post ${item.id} FAILED: ${e.message}`);
       results.push({ id: item.id, ok: false, error: e.message, will_retry: !fatal });

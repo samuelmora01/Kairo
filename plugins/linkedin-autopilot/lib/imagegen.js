@@ -23,6 +23,7 @@ const STYLE = 'Eye-catching, high contrast, vivid but professional, modern 3D/ed
 
 function apiKey() {
   const k = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (store.readJson('credentials.json', {}) || {}).gemini_api_key;
+  if (k && (k.length < 30 || /^[A-Z_]+$/.test(k))) throw Object.assign(new Error('The GEMINI_API_KEY is a placeholder, not a real key: create one at aistudio.google.com → Get API key.'), { code: 'NO_KEY' });
   if (!k) throw Object.assign(new Error('No image key: set GEMINI_API_KEY (Google AI Studio → Get API key; image models need billing enabled, about US$0.04 per image). In cloud mode add it as a GitHub secret.'), { code: 'NO_KEY' });
   return k;
 }
@@ -44,7 +45,10 @@ async function callGemini(model, body) {
   if (!res.ok) {
     const msg = (json.error && json.error.message) || `HTTP ${res.status}`;
     const hint = res.status === 429 ? ' (quota: image models usually need billing enabled in Google AI Studio)' : res.status === 404 ? ` (model "${model}" not found: set GEMINI_IMAGE_MODEL / GEMINI_AI_DESIGN_MODEL or settings)` : '';
-    throw Object.assign(new Error(`Gemini ${model} failed: ${msg}${hint}`), { status: res.status });
+    // A key that does not work (invalid, no billing, no quota) is treated like a missing key:
+    // posts wait for it until 2 h before they are due instead of going out without pictures.
+    const unusable = res.status === 401 || res.status === 403 || res.status === 429 || (res.status === 400 && /api key|API_KEY/i.test(msg));
+    throw Object.assign(new Error(`Gemini ${model} failed: ${msg}${hint}`), { status: res.status, ...(unusable ? { code: 'NO_KEY' } : {}) });
   }
   return json;
 }

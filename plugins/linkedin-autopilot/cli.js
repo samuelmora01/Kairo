@@ -162,6 +162,9 @@ async function main() {
     case 'token-check': {
       const st = store.tokenStatus();
       const warn = Number(args['warn-days'] || 7);
+      if (st.ok && args.verify) {
+        try { st.account = (await li.whoami()).name; } catch (e) { st.ok = false; st.message = `LinkedIn rejected the token: ${e.message}`; }
+      }
       print(st);
       if (!st.ok || (st.days_left !== undefined && st.days_left <= warn)) process.exitCode = 1;
       return;

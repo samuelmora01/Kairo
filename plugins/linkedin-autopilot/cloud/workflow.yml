@@ -54,4 +54,4 @@ jobs:
             for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
           fi
       - name: Token expiry check (fails = GitHub emails you)
-        run: node .plugin/plugins/linkedin-autopilot/cli.js token-check --warn-days 7
+        run: node .plugin/plugins/linkedin-autopilot/cli.js token-check --warn-days 7 --verify

@@ -57,6 +57,8 @@ function saveCredentials(creds) {
 
 function tokenStatus(creds = loadCredentials()) {
   if (!creds) return { ok: false, message: 'Not connected. Run the setup (/linkedin-autopilot:setup).' };
+  const tok = String(creds.access_token || '');
+  if (tok.length < 30 || /^[A-Z_]+$/.test(tok) || /\s/.test(tok)) return { ok: false, source: creds.source, placeholder: true, message: 'The LinkedIn token is not a real token (placeholder or incomplete). Paste the whole access token from LinkedIn\'s token generator (in cloud mode: the LINKEDIN_ACCESS_TOKEN secret).' };
   if (!creds.expires_at) return { ok: true, source: creds.source, message: 'Token present (expiry unknown).' };
   const ms = new Date(creds.expires_at).getTime() - Date.now();
   const days = Math.floor(ms / 86400000);
