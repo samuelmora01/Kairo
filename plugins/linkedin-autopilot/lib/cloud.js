@@ -28,6 +28,7 @@ function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'sam
   fs.mkdirSync(path.join(root, '.github', 'workflows'), { recursive: true });
   fs.mkdirSync(path.join(data, 'media'), { recursive: true });
   fs.mkdirSync(path.join(data, 'inbox', 'done'), { recursive: true });
+  fs.mkdirSync(path.join(data, 'brand'), { recursive: true });
   const tpl = (f) => fs.readFileSync(path.join(__dirname, '..', 'cloud', f), 'utf8');
   const written = [];
   const put = (rel, content, overwrite = true) => {
@@ -42,6 +43,7 @@ function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'sam
   put('.gitignore', 'credentials.json\ndata/credentials.json\n*.tmp\nnode_modules/\n', false);
   put('data/media/.gitkeep', '', false);
   put('data/inbox/done/.gitkeep', '', false);
+  put('data/brand/README.md', 'Put here 1-3 of your best past designs as style-1.png, style-2.png… (examples of the quality you want, not templates)\nand, if you use one, your mascot as mascot.png. The AI designs use them as references.\n', false);
   put('data/experiment.json', JSON.stringify(FORMAT_EXPERIMENT, null, 2) + '\n', false);
   put('README.md', readme(dataRepo, pluginRepo), false);
 

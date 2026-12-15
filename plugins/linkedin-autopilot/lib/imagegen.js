@@ -27,24 +27,9 @@ function apiKey() {
   return k;
 }
 
-function buildPrompt(prompt, { use = 'background', text = false, style } = {}) {
-  return [prompt.trim(), style || STYLE, USES[use] || '', text ? '' : NO_TEXT].filter(Boolean).join('\n');
-}
-
-/**
- * generateImage({ prompt, output, aspect_ratio, use, text, model }) → { path, mime, model, bytes }
- * `use`: background | hero | full. `text: true` lets the model draw text (short words only).
- */
-async function generateImage(o) {
-  if (!o || !o.prompt) throw new Error('Give a prompt describing the picture.');
-  const model = o.model || process.env.GEMINI_IMAGE_MODEL || require('./planner').settings().image_model || DEFAULT_MODEL;
-  const aspect = o.aspect_ratio || (o.use === 'hero' ? '16:9' : '4:5');
-  if (!ASPECTS.includes(aspect)) throw new Error(`aspect_ratio must be one of ${ASPECTS.join(', ')}`);
+/** POST generateContent with retries on 429/5xx; throws with a helpful message. */
+async function callGemini(model, body) {
   const base = (process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com').replace(/\/$/, '');
-  const body = {
-    contents: [{ parts: [{ text: buildPrompt(o.prompt, o) }] }],
-    generationConfig: { responseModalities: ['IMAGE', 'TEXT'], imageConfig: { aspectRatio: aspect } },
-  };
   let res, json;
   for (let attempt = 1; ; attempt++) {
     res = await fetch(`${base}/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -58,9 +43,30 @@ async function generateImage(o) {
   }
   if (!res.ok) {
     const msg = (json.error && json.error.message) || `HTTP ${res.status}`;
-    const hint = res.status === 429 ? ' (quota: image models usually need billing enabled in Google AI Studio)' : res.status === 404 ? ` (model "${model}" not found: set GEMINI_IMAGE_MODEL or settings.image_model)` : '';
-    throw Object.assign(new Error(`Image generation failed: ${msg}${hint}`), { status: res.status });
+    const hint = res.status === 429 ? ' (quota: image models usually need billing enabled in Google AI Studio)' : res.status === 404 ? ` (model "${model}" not found: set GEMINI_IMAGE_MODEL / GEMINI_AI_DESIGN_MODEL or settings)` : '';
+    throw Object.assign(new Error(`Gemini ${model} failed: ${msg}${hint}`), { status: res.status });
   }
+  return json;
+}
+
+function buildPrompt(prompt, { use = 'background', text = false, style } = {}) {
+  return [prompt.trim(), style || STYLE, USES[use] || '', text ? '' : NO_TEXT].filter(Boolean).join('\n');
+}
+
+/**
+ * generateImage({ prompt, output, aspect_ratio, use, text, model }) → { path, mime, model, bytes }
+ * `use`: background | hero | full. `text: true` lets the model draw text (short words only).
+ */
+async function generateImage(o) {
+  if (!o || !o.prompt) throw new Error('Give a prompt describing the picture.');
+  const model = o.model || process.env.GEMINI_IMAGE_MODEL || require('./planner').settings().image_model || DEFAULT_MODEL;
+  const aspect = o.aspect_ratio || (o.use === 'hero' ? '16:9' : '4:5');
+  if (!ASPECTS.includes(aspect)) throw new Error(`aspect_ratio must be one of ${ASPECTS.join(', ')}`);
+  const parts0 = (o.references || []).map((f) => ({ inlineData: { mimeType: /\.jpe?g$/i.test(f) ? 'image/jpeg' : /\.webp$/i.test(f) ? 'image/webp' : 'image/png', data: fs.readFileSync(f).toString('base64') } }));
+  const json = await callGemini(model, {
+    contents: [{ parts: [...parts0, { text: o.raw ? o.prompt : buildPrompt(o.prompt, o) }] }],
+    generationConfig: { responseModalities: ['IMAGE', 'TEXT'], imageConfig: { aspectRatio: aspect } },
+  });
   const parts = ((json.candidates || [])[0] || {}).content?.parts || [];
   const img = parts.find((p) => p.inlineData || p.inline_data);
   if (!img) {
@@ -99,6 +105,22 @@ async function renderDesign(kind, spec, { output, baseDir = process.cwd(), opts 
       return null;
     }
   };
+  if (kind === 'ai') {
+    // Whole design drawn by the AI in the user's style, proofread; typos that survive → exact-text design.
+    try {
+      const r = await require('./aidesign').makeAiDesign(spec, { output: outBase });
+      if (r.ok) return { kind, image: r.image, art: [], attempts: r.attempts, model: r.model, warnings };
+      warnings.push(`AI design kept typos after ${r.attempts} tries (${r.errors.map((e) => `"${e.seen}"→"${e.expected}"`).join(', ')}): used the exact-text design instead.`);
+      fs.rmSync(r.image, { force: true });
+    } catch (e) {
+      if (e.code === 'NO_KEY' && opts.require_art) throw e;
+      warnings.push(`AI design failed (${e.message}): used the exact-text design instead.`);
+    }
+    const fb = { ...spec, image_prompt: spec.image_prompt || spec.scene };
+    const fbKind = fb.items && fb.items.length >= 2 ? 'infographic' : fb.image_prompt ? 'poster' : 'infographic';
+    const r = await renderDesign(fbKind, fb, { output: `${outBase}-exact`, baseDir, opts });
+    return { ...r, kind: `ai→${fbKind}`, warnings: [...warnings, ...r.warnings] };
+  }
   const o = { ...spec, ...opts, base_dir: baseDir };
   delete o.require_art;
   if (kind === 'carousel') {
@@ -150,4 +172,4 @@ async function renderPending({ dry = false, now = new Date() } = {}) {
   return { rendered: results.filter((x) => x.ok).length, results };
 }
 
-module.exports = { generateImage, renderDesign, renderPending, buildPrompt, DEFAULT_MODEL };
+module.exports = { generateImage, renderDesign, renderPending, buildPrompt, callGemini, apiKey, DEFAULT_MODEL };

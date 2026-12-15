@@ -35,7 +35,18 @@ Read, in this order, and obey them:
 - Format: whatever the lessons say wins. Every post gets an eye-catching visual with **AI-generated art**
   (Gemini, rendered by GitHub Actions with the `GEMINI_API_KEY` secret right after you push). You do NOT
   make the files: give each post a `render` object and the cloud draws it. The exact words (titles,
-  commands) are drawn by the plugin on top of the picture, so they are never misspelled. Pick the kind:
+  commands) are drawn by the plugin on top of the picture, so they are never misspelled — except in `ai`
+  designs, which are proofread and corrected automatically. Pick the kind:
+  - `ai` (DEFAULT for single-image posts: cheat-sheets, steps, comparisons, tips): the whole infographic is
+    drawn by the image model, rich and polished like the examples in `data/brand/style-*` — those are only
+    examples of the quality level, never a template: every post is an original composition.
+    `{ "kind": "ai", "spec": { "layout": "steps|grid|versus|poster", "title", "highlight": "key word(s)",
+    "subtitle", "items": [{ "title", "body" }] (3-8, short), "left"/"right": { "title", "body" } (versus),
+    "callout": "short hand-lettered phrase", "benefits": ["…"] (0-4), "cta": "closing question",
+    "footer": "Guárdalo", "scene": "the illustration idea", "palette": "…", "mascot": false,
+    "image_prompt": "art for the fallback design" }, "output": … }`. Keep every text short (≤ 8 words per
+    title, ≤ 10 per line): the shorter, the fewer typos. Vary layout, palette and scene week to week;
+    use the mascot (`"mascot": true`, the one in `data/brand/mascot.*`) only now and then, when it adds something.
   - `poster` (opinion, story, comparison, career, announcement): `{ "kind": "poster", "spec": { "image_prompt",
     "kicker": "GIT", "title": "≤ 9 words, the hook", "subtitle", "footer": "Guárdalo" }, "output": "media/<yyyy-mm-dd>-<slug>" }`
   - `infographic` (cheat-sheet of commands/tools on one image): `{ "kind": "infographic", "spec": { "image_prompt",
@@ -51,7 +62,7 @@ Read, in this order, and obey them:
   or brand marks (the plugin already adds "no text"). Vary the scenes week to week.
 - Check facts: real commands, real tool names, no invented numbers.
 - Format experiment (while `data/experiment.json` exists and says `"status": "running"`): each week
-  publish one cheat-sheet as a `carousel` (tag `formato-carrusel`) and one as an `infographic` (tag
+  publish one cheat-sheet as a `carousel` (tag `formato-carrusel`) and one as a single image — `ai` design — (tag
   `formato-imagen`), on comparable topics and on the same weekday/time across weeks. When both tags
   have at least `min_posts_each` posts older than 7 days, compare median impressions in `cli.js report`
   (by tag), write the winner and the numbers to `data/experiment.json` (`"status": "done"`) and add a

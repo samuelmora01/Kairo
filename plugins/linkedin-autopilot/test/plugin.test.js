@@ -393,7 +393,7 @@ test('MCP server speaks JSON-RPC over stdio', async () => {
   const byId = Object.fromEntries(out.map((m) => [m.id, m]));
   assert.strictEqual(byId[1].result.serverInfo.name, 'linkedin-autopilot');
   const names = byId[2].result.tools.map((t) => t.name);
-  for (const n of ['linkedin_generate_image', 'linkedin_make_poster', 'linkedin_import_analytics', 'linkedin_make_infographic', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
+  for (const n of ['linkedin_make_ai_design', 'linkedin_generate_image', 'linkedin_make_poster', 'linkedin_import_analytics', 'linkedin_make_infographic', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
   assert.ok(byId[2].result.tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
   assert.match(byId[3].result.content[0].text, /"score"/);
   assert.match(byId[4].result.content[0].text, /urn:li:share:/);
@@ -550,6 +550,57 @@ test('generate-image calls Gemini without text in the picture; render-pending fi
     assert.strictEqual(res.ok, false);
     assert.strictEqual(store.loadQueue().find((x) => x.id === due.id).status, 'failed');
     assert.ok(!calls.slice(before).some((c) => c.url === '/rest/posts' && c.body.includes('Otro post')), 'not posted');
+  } finally {
+    delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_API_BASE;
+    g.close();
+  }
+});
+
+test('full AI design: proofread, typo sent back for correction, fallback to exact text when typos survive', async () => {
+  reset();
+  const seen = [];
+  let proofreads = 0;
+  let typoForever = false;
+  const g = http.createServer((req, res) => {
+    let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => {
+      const body = JSON.parse(b);
+      seen.push({ url: req.url, body });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      if (req.url.includes('gemini-2.5-flash:')) { // proofreader
+        proofreads++;
+        const bad = typoForever || proofreads === 1;
+        return res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify(bad ? { ok: false, errors: [{ expected: 'especializado', seen: 'especalizado' }] } : { ok: true, errors: [] }) }] } }] }));
+      }
+      res.end(JSON.stringify({ candidates: [{ content: { parts: [{ inlineData: { mimeType: 'image/png', data: tinyPng().toString('base64') } }] } }] }));
+    });
+  });
+  await new Promise((r) => g.listen(0, '127.0.0.1', r));
+  process.env.GEMINI_API_BASE = `http://127.0.0.1:${g.address().port}`;
+  process.env.GEMINI_API_KEY = 'k';
+  fs.mkdirSync(path.join(home, 'brand'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'brand', 'style-1.png'), tinyPng());
+  const ig = require('../lib/imagegen');
+  const spec = { layout: 'steps', title: 'Crea tu asistente especializado', highlight: 'especializado', items: [{ title: 'Define tu objetivo', body: '¿Qué debe hacer?' }, { title: 'Conecta tus herramientas', body: 'Gmail, Drive' }], footer: 'Guárdalo', scene: 'a developer and a helpful robot' };
+  try {
+    const out = path.join(home, 'media', 'ai1');
+    const r = await ig.renderDesign('ai', spec, { output: out, baseDir: home });
+    assert.strictEqual(r.kind, 'ai');
+    assert.strictEqual(r.attempts, 2);
+    assert.ok(fs.existsSync(r.image));
+    const gens = seen.filter((s) => s.url.includes('-image'));
+    const p1 = gens[0].body.contents[0].parts;
+    assert.ok(p1[0].inlineData, 'style example sent as reference');
+    assert.match(p1.at(-1).text, /"Crea tu asistente especializado"/);
+    assert.match(p1.at(-1).text, /ORIGINAL composition/);
+    assert.match(p1.at(-1).text, /No mascot/);
+    assert.strictEqual(gens[0].body.generationConfig.imageConfig.aspectRatio, '4:5');
+    assert.match(gens[1].body.contents[0].parts.at(-1).text, /"especalizado" must read "especializado"/, 'correction round');
+    assert.ok(!fs.existsSync(`${out}-v1.png`), 'drafts cleaned up');
+
+    typoForever = true;
+    const r2 = await ig.renderDesign('ai', spec, { output: path.join(home, 'media', 'ai2'), baseDir: home });
+    assert.strictEqual(r2.kind, 'ai→infographic');
+    assert.match(r2.warnings[0], /typos after 3 tries/);
   } finally {
     delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_API_BASE;
     g.close();
