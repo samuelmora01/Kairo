@@ -41,6 +41,7 @@ Usage:
   linkedin-autopilot render-pending [--dry]   Generate the pictures of queued posts that carry "render" (cloud step)
   linkedin-autopilot import-analytics <export.xlsx>   Load LinkedIn's Analytics → Content export (real impressions per post)
   linkedin-autopilot learn add --kind works|avoid|style|audience|fact --text "…" [--evidence "…"] | learn remove <id>
+  linkedin-autopilot setup   The easy way: a local page connects LinkedIn and saves your profile in ~3 minutes
   linkedin-autopilot doctor                Health check
   linkedin-autopilot report                Performance report from logged metrics
 `;
@@ -178,6 +179,13 @@ async function main() {
       return print(await require('./lib/imagegen').generateImage({ prompt: args._.slice(1).join(' '), output: args.out, aspect_ratio: args.aspect, use: args.use, text: !!args['allow-text'], model: args.model }));
     case 'render-pending':
       return print(await require('./lib/imagegen').renderPending({ dry: !!args.dry }));
+    case 'setup': {
+      const w = require('./lib/wizard');
+      const r = await w.startWizard({ open: !args['no-open'] });
+      console.log(`\nOpen this page to connect LinkedIn (it opened in your browser):\n  ${r.url}\n\nWaiting… (Ctrl+C to stop)`);
+      await new Promise((resolve) => { const t = setInterval(() => { if (!w.wizardStatus().running) { clearInterval(t); resolve(); } }, 500); });
+      return print({ connected_as: w.wizardStatus().connected_as, finished: w.wizardStatus().finished });
+    }
     case 'import-analytics':
       return print(require('./lib/analytics').importAnalytics(args._[1]));
     case 'learn': {

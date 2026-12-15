@@ -35,7 +35,9 @@ async function exchangeCode({ code, clientId, clientSecret, redirectUri }) {
 }
 
 function saveToken(tok, clientId) {
+  const keep = store.readJson('credentials.json', null) || {};
   const creds = {
+    ...(keep.gemini_api_key ? { gemini_api_key: keep.gemini_api_key } : {}),
     ...(clientId ? { client_id: clientId } : {}),
     access_token: tok.access_token,
     expires_at: new Date(Date.now() + (Number(tok.expires_in) || 5184000) * 1000).toISOString(),
@@ -110,4 +112,4 @@ function oauthState() {
   return pending ? { state: pending.state, error: pending.error } : { state: 'idle' };
 }
 
-module.exports = { runOAuth, startOAuth, oauthState, saveManualToken, exchangeCode, SCOPES };
+module.exports = { openBrowser, runOAuth, startOAuth, oauthState, saveManualToken, exchangeCode, SCOPES };

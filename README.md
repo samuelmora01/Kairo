@@ -20,7 +20,9 @@
 | 📈 **Feedback loop** | You log the numbers under each post. `report` shows what works for you by format, hook, day, hour, length and topic. |
 | 🤖 **Optional autopilot** | A weekly job writes and queues next week's posts, and the scheduler publishes them. |
 
-## Install
+## Start in 3 steps (about 3 minutes)
+
+**1. Install the plugin.** In Claude Code:
 
 ```bash
 claude plugin marketplace add samuelmora01/linkedin-autopilot
@@ -30,22 +32,13 @@ claude plugin marketplace add samuelmora01/linkedin-autopilot
 claude plugin install linkedin-autopilot@linkedin-autopilot
 ```
 
-You need Node.js 18 or later and Claude Code (terminal, desktop app or the VS Code extension).
+In the VS Code extension: type `/plugins`, add `samuelmora01/linkedin-autopilot` under **Marketplaces** and install **linkedin-autopilot** from **Plugins**. You need Node.js 18 or later.
 
-**VS Code extension:** type `/plugins` in the Claude prompt box. On the **Marketplaces** tab add `samuelmora01/linkedin-autopilot`, then install **linkedin-autopilot** from the **Plugins** tab. Set the Client ID and Secret with the plugin's **Configure options** gear instead of `/plugin configure`. Everything else (`/linkedin-autopilot:setup`, connecting, publishing, carousels, the scheduler) works from the chat panel.
+**2. Connect LinkedIn.** Type `/linkedin-autopilot:setup`. A page opens and walks you through it, with a button for each LinkedIn screen: create the free app, add 2 products, paste your token (checked at once, never goes through the chat) and fill in your profile in 30 seconds.
 
-## Set up (once, about 5 minutes)
+**3. Post.** Type `/linkedin-autopilot:post` and your idea, for example `/linkedin-autopilot:post 5 Git commands every junior should know`.
 
-Run `/linkedin-autopilot:setup` and Claude walks you through it:
-
-1. Create a free app at <https://www.linkedin.com/developers/apps>. LinkedIn asks you to link a Company Page; any page you admin works.
-2. Under **Products**, add **Share on LinkedIn** and **Sign In with LinkedIn using OpenID Connect**. Both are approved instantly.
-3. Under **Auth**, add the redirect URL `http://localhost:8765/callback`.
-4. Run `/plugin configure linkedin-autopilot@linkedin-autopilot` and paste the Client ID and Client Secret. They go to Claude Code's credential store, never into the chat. Then tell Claude "connect LinkedIn" and approve in the browser.
-5. Optional: import your old posts so Claude learns your voice.
-6. Turn on automatic publishing (cron on macOS/Linux, Task Scheduler on Windows).
-
-LinkedIn tokens last **60 days** and self-serve apps get no refresh tokens, so you reconnect every two months (it takes a minute). The plugin warns you 7 days before. If LinkedIn does give your app refresh tokens, the plugin renews silently.
+LinkedIn access lasts 60 days. To renew it you repeat step 2, which takes a minute, and the plugin warns you 7 days before.
 
 ## Use
 
@@ -131,7 +124,7 @@ claude plugin validate ./plugins/linkedin-autopilot
 claude --plugin-dir ./plugins/linkedin-autopilot
 ```
 
-The 24 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel and infographic PDF validity, AI pictures (Gemini request, PNG decoding, full AI designs with proofreading and fallback, render-pending, never publishing a post without its picture), archive import, LinkedIn's analytics export (Spanish and English), training lessons, the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher and the MCP protocol.
+The 25 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel and infographic PDF validity, AI pictures (Gemini request, PNG decoding, full AI designs with proofreading and fallback, render-pending, never publishing a post without its picture), archive import, LinkedIn's analytics export (Spanish and English), training lessons, the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher, the setup page and the MCP protocol.
 
 ## License
 

@@ -71,6 +71,18 @@ const tools = [
     },
   },
   {
+    name: 'linkedin_setup',
+    description: 'START HERE for a new user or an expired token. Opens a local setup page in the browser that does everything in ~3 minutes: links to create the free LinkedIn app and add its 2 products, a box to paste the token from LinkedIn\'s token generator (checked at once; it never goes through the chat), a 30-second profile form, automatic publishing and the optional AI-image key. Give the user the URL; when they say they are done, call linkedin_setup_status.',
+    inputSchema: obj({ open: { type: 'boolean', description: 'Open the browser (default true)' } }),
+    handler: async ({ open = true }) => require('./lib/wizard').startWizard({ open }),
+  },
+  {
+    name: 'linkedin_setup_status',
+    description: 'Whether the setup page finished: connected account name, profile saved.',
+    inputSchema: obj({}),
+    handler: async () => ({ ...require('./lib/wizard').wizardStatus(), token: store.tokenStatus() }),
+  },
+  {
     name: 'linkedin_connect',
     description: 'Start the LinkedIn login (OAuth). Returns the authorize URL at once (and opens the browser); the token is saved when the user approves. Needs the plugin options client_id and client_secret (/plugin configure). Never ask the user to paste secrets in the chat.',
     inputSchema: obj({ port: { type: 'number', description: 'Local callback port, default 8765 (must match the Redirect URL in the LinkedIn app).' } }),

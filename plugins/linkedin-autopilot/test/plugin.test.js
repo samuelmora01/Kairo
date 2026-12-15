@@ -393,7 +393,7 @@ test('MCP server speaks JSON-RPC over stdio', async () => {
   const byId = Object.fromEntries(out.map((m) => [m.id, m]));
   assert.strictEqual(byId[1].result.serverInfo.name, 'linkedin-autopilot');
   const names = byId[2].result.tools.map((t) => t.name);
-  for (const n of ['linkedin_make_ai_design', 'linkedin_generate_image', 'linkedin_make_poster', 'linkedin_import_analytics', 'linkedin_make_infographic', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
+  for (const n of ['linkedin_setup', 'linkedin_setup_status', 'linkedin_make_ai_design', 'linkedin_generate_image', 'linkedin_make_poster', 'linkedin_import_analytics', 'linkedin_make_infographic', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
   assert.ok(byId[2].result.tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
   assert.match(byId[3].result.content[0].text, /"score"/);
   assert.match(byId[4].result.content[0].text, /urn:li:share:/);
@@ -605,4 +605,33 @@ test('full AI design: proofread, typo sent back for correction, fallback to exac
     delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_API_BASE;
     g.close();
   }
+});
+
+test('setup page: locked by its key, connects the token, saves the profile in one go', async () => {
+  reset();
+  const w = require('../lib/wizard');
+  const { url } = await w.startWizard({ port: 0, open: false });
+  try {
+    const base = url.split('?')[0];
+    assert.strictEqual((await fetch(base)).status, 403, 'no key, no page');
+    const html = await (await fetch(url)).text();
+    assert.match(html, /token-generator/);
+    assert.match(html, /w_member_social/);
+    const k = url.split('k=')[1];
+    const post = (p, b) => fetch(`${base}api/${p}?k=${k}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) });
+    const bad = await post('token', { token: 'short' });
+    assert.strictEqual(bad.status, 400);
+    const ok = await (await post('token', { token: 'Bearer AQ' + 'x'.repeat(40) })).json();
+    assert.strictEqual(ok.name, 'Test User');
+    assert.strictEqual(store.readJson('credentials.json').access_token, 'AQ' + 'x'.repeat(40), 'Bearer prefix removed');
+    const saved = await (await post('profile', { role: 'Dev', topics: 'IA, Git', language: 'es', per_week: '2', approval: 'review', timezone: 'America/Bogota', auto_publish: false, gemini_key: 'gem-123' })).json();
+    assert.ok(saved.ok);
+    assert.match(fs.readFileSync(path.join(home, 'profile.md'), 'utf8'), /IA, Git/);
+    assert.strictEqual(planner.settings().timezone, 'America/Bogota');
+    assert.strictEqual(planner.settings().posts_per_week, 2);
+    assert.strictEqual(store.readJson('credentials.json').gemini_api_key, 'gem-123');
+    require('../lib/auth').saveManualToken('AQ' + 'y'.repeat(40));
+    assert.strictEqual(store.readJson('credentials.json').gemini_api_key, 'gem-123', 'reconnecting keeps the image key');
+    assert.ok(w.wizardStatus().finished);
+  } finally { w.stopWizard(); }
 });
