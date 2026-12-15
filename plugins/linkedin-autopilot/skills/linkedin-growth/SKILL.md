@@ -43,6 +43,11 @@ Before anything else, call `linkedin_learn` (list): those are lessons from THIS 
 | **Poll** | Occasionally, to start a debate | High impressions, shallow engagement. Max 1 per 2 weeks; explain your take in the text. |
 | **Link post** | Avoid | Put the link in `first_comment`. |
 
+## Pictures that stop the scroll
+- A post with a strong visual gets far more dwell time than plain text. Use AI art (`linkedin_generate_image`, or `image_prompt` in `linkedin_make_poster` / `linkedin_make_infographic` / carousel cover slides) and let the plugin draw the words on top: image models still misspell text and commands.
+- A good prompt: one subject, one focal point, a clear metaphor for the topic, cinematic light, 2-3 colours from your theme, a calm dark area where the headline goes. No text, logos or real people.
+- Keep a recognisable look (same theme and colours every week) so people know it is you before reading.
+
 ## Carousels that get swiped (use `linkedin_make_carousel`)
 - 6-12 slides. Slide 1 = the hook as a promise ("7 errores que…", "El sistema que uso para…") + a short subtitle. Slides 2..n-1 = one idea each: short title (≤ 8 words) + ≤ 25 words or 2-4 bullets. Last slide (kind `cta`) = the takeaway + a question, or "Guárdalo".
 - The post text above a carousel is short (300-600 chars): hook + why it matters + "Desliza 👉" + question.

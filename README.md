@@ -67,6 +67,7 @@ You can also just ask, for example: *"turn this article into a carousel and sche
 - **GitHub Actions** (free) publishes the queue every 20 minutes and posts each post's **follow-up comment** ~2.5 h later, so the post stays alive while people react. It always runs the latest plugin version.
 - A **weekly Claude scheduled task** follows `WEEKLY_WRITER.md`: it reads your lessons and results, writes the week (cheat-sheet carousels included), checks every post (score ≥ 85, no duplicates, real facts) and queues it.
 - Your token lives only in a GitHub **secret**. If it is about to expire, the workflow fails and GitHub emails you 7 days ahead.
+- **AI pictures that stop the scroll**: with a `GEMINI_API_KEY` secret (Google AI Studio, ~US$0.04 per image), GitHub Actions generates the art of each new post with Gemini and the plugin draws the exact headline and commands on top (posters, cheat-sheet infographics, carousel covers). Without a key the posts keep the plain designs.
 - **Learns from LinkedIn's real numbers**: once a month upload LinkedIn's analytics export (`.xlsx`, Analytics → Content → Export) to `data/inbox/`. The next weekly run imports the impressions of every post, adds and removes lessons with that evidence, and archives the file.
 - **Format experiment**: `data/experiment.json` alternates a PDF carousel and a single infographic image for cheat-sheets, then records the winner as a lesson.
 - Approval mode in `profile.md`: `autopilot`, `veto` (posts go out unless you delete them from `data/queue.json`) or `review`.
@@ -88,13 +89,14 @@ status | auth | doctor | post "text" [--image f.png] [--document deck.pdf] [--fi
 check "text" | queue | slots [n] | publish-due | install-scheduler | uninstall-scheduler
 carousel slides.json [--out deck.pdf] [--theme dark] | import <Shares.csv|folder> | report
 schedule week.json [--min-score 85] | train pack.json | lessons | token-check [--warn-days 7]
-import-analytics export.xlsx | infographic spec.json --out img.png | learn add --kind works --text "…" | learn remove <id>
+import-analytics export.xlsx | infographic spec.json --out img | poster spec.json --out img
+generate-image "prompt" --out art.png [--aspect 4:5] | render-pending [--dry] | learn add --kind works --text "…" | learn remove <id>
 init-cloud <repo folder> --repo owner/name [--timezone America/Bogota]
 ```
 
 ## MCP tools
 
-`linkedin_status` · `linkedin_connect` · `linkedin_check_post` · `linkedin_make_carousel` · `linkedin_publish_post` · `linkedin_suggest_slots` · `linkedin_settings` · `linkedin_schedule_post` · `linkedin_queue` · `linkedin_queue_update` · `linkedin_publish_due` · `linkedin_install_scheduler` · `linkedin_doctor` · `linkedin_import_archive` · `linkedin_comment` · `linkedin_delete_post` · `linkedin_log_metrics` · `linkedin_history` · `linkedin_performance_report` · `linkedin_learn` · `linkedin_add_past_post` · `linkedin_import_training` · `linkedin_init_cloud` · `linkedin_import_analytics` · `linkedin_make_infographic`
+`linkedin_status` · `linkedin_connect` · `linkedin_check_post` · `linkedin_make_carousel` · `linkedin_publish_post` · `linkedin_suggest_slots` · `linkedin_settings` · `linkedin_schedule_post` · `linkedin_queue` · `linkedin_queue_update` · `linkedin_publish_due` · `linkedin_install_scheduler` · `linkedin_doctor` · `linkedin_import_archive` · `linkedin_comment` · `linkedin_delete_post` · `linkedin_log_metrics` · `linkedin_history` · `linkedin_performance_report` · `linkedin_learn` · `linkedin_add_past_post` · `linkedin_import_training` · `linkedin_init_cloud` · `linkedin_import_analytics` · `linkedin_make_infographic` · `linkedin_make_poster` · `linkedin_generate_image`
 
 ## How it works
 
@@ -128,7 +130,7 @@ claude plugin validate ./plugins/linkedin-autopilot
 claude --plugin-dir ./plugins/linkedin-autopilot
 ```
 
-The 21 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel and infographic PDF validity, archive import, LinkedIn's analytics export (Spanish and English), training lessons, the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher and the MCP protocol.
+The 23 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel and infographic PDF validity, AI pictures (Gemini request, PNG decoding, render-pending, never publishing a post without its picture), archive import, LinkedIn's analytics export (Spanish and English), training lessons, the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher and the MCP protocol.
 
 ## License
 

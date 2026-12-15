@@ -32,7 +32,18 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
 
   // At most `max` posts per run: never dump a backlog on the feed at once.
   const due = store.loadQueue().filter((x) => x.status === 'scheduled' && new Date(x.publish_at) <= now).slice(0, max);
-  for (const item of due) {
+  for (let item of due) {
+    // A post whose picture is still to be generated: render it now, never publish it without it.
+    if (item.render && !item.render.done) {
+      await require('./imagegen').renderPending();
+      item = store.loadQueue().find((x) => x.id === item.id);
+      if (!item.render.done) {
+        store.updateQueueItem(item.id, { status: 'failed', last_error: `Image not rendered: ${item.render.last_error || 'unknown error'}` });
+        system.addAlert(`Post ${item.id} NOT published: its image could not be generated (${item.render.last_error}).`);
+        results.push({ id: item.id, ok: false, error: 'image not rendered' });
+        continue;
+      }
+    }
     store.updateQueueItem(item.id, { status: 'publishing', attempt_at: new Date().toISOString() });
     try {
       const r = await li.createPost(withMediaPaths(item));
@@ -85,6 +96,7 @@ function withMediaPaths(item) {
 }
 
 function formatOf(item) {
+  if (item.render && !item.render.done) return item.render.kind === 'carousel' ? 'document' : 'image';
   if (item.document) return 'document';
   if (item.video) return 'video';
   if (item.images && item.images.length > 1) return 'multi_image';

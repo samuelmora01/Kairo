@@ -63,6 +63,7 @@ También puedes pedirlo con tus palabras, por ejemplo: *"convierte este artícul
 - **GitHub Actions** (gratis) publica la cola cada 20 minutos y, unas 2,5 h después de cada post, publica un **comentario de seguimiento** con un consejo extra para mantenerlo vivo.
 - Una **tarea semanal de Claude** sigue `WEEKLY_WRITER.md`: lee tus lecciones y resultados, escribe la semana (con carruseles), revisa cada post (puntuación ≥ 85, sin duplicados, datos reales) y lo programa.
 - Tu token solo vive en un **secreto** de GitHub. Si está a punto de caducar, el workflow falla y GitHub te avisa por correo con 7 días de margen.
+- **Imágenes con IA que frenan el scroll**: con el secreto `GEMINI_API_KEY` (Google AI Studio, ~0,04 USD por imagen), GitHub Actions genera con Gemini el arte de cada post nuevo y el plugin dibuja encima el titular y los comandos exactos (pósters, infografías tipo chuleta, portadas de carrusel). Sin clave, los posts salen con los diseños simples.
 - **Aprende de los números reales de LinkedIn**: una vez al mes sube la exportación de estadísticas (`.xlsx`, Estadísticas → Contenido → Exportar) a `data/inbox/`. La siguiente ejecución semanal importa las impresiones de cada post, añade y quita lecciones con esa evidencia y archiva el archivo.
 - **Experimento de formato**: `data/experiment.json` alterna un carrusel PDF y una infografía de una sola imagen para las chuletas, y guarda la ganadora como lección.
 - Modo de aprobación en `profile.md`: `autopilot`, `veto` (salen salvo que los borres de `data/queue.json`) o `review`.

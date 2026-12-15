@@ -6,6 +6,9 @@ on:
   schedule:
     - cron: '*/20 * * * *'   # GitHub may run it a few minutes late: that's fine
   workflow_dispatch:
+  push:                      # the weekly writer pushed new posts: generate their pictures right away
+    branches: [main]
+    paths: ['data/queue.json']
 
 permissions:
   contents: write
@@ -21,6 +24,8 @@ jobs:
     env:
       LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
       LINKEDIN_TOKEN_EXPIRES_AT: ${{ vars.LINKEDIN_TOKEN_EXPIRES_AT }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}             # AI pictures (optional)
+      GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
       LINKEDIN_AUTOPILOT_HOME: ${{ github.workspace }}/data
       PLUGIN_REPO: ${{ vars.LINKEDIN_AUTOPILOT_PLUGIN_REPO || 'samuelmora01/linkedin-autopilot' }}
     steps:
@@ -30,6 +35,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Generate the AI pictures of queued posts
+        run: |
+          if node .plugin/plugins/linkedin-autopilot/cli.js render-pending --dry | grep -q '"pending": [1-9]'; then
+            command -v pdftoppm >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils >/dev/null)
+            node .plugin/plugins/linkedin-autopilot/cli.js render-pending
+          fi
       - name: Publish due posts and follow-up comments
         run: node .plugin/plugins/linkedin-autopilot/cli.js publish-due
       - name: Save the queue and history
@@ -39,7 +50,7 @@ jobs:
           git config user.email "${GITHUB_REPOSITORY_OWNER}@users.noreply.github.com"
           git add data
           if ! git diff --cached --quiet; then
-            git commit -m "autopilot: publish run"
+            git commit -m "autopilot: publish/render run"
             for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
           fi
       - name: Token expiry check (fails = GitHub emails you)

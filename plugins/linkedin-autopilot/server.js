@@ -36,6 +36,7 @@ const postProps = {
   allow_duplicate: { type: 'boolean', description: 'Skip the near-duplicate check.' },
   follow_up_comment: { type: 'string', description: 'A second comment posted automatically ~2.5 h later by the scheduler (an extra tip, the "part 2", a question back to readers). Keeps the post alive while people still react. Never a link-dump or "like if…" bait.' },
   follow_up_after_minutes: { type: 'number', description: 'Delay for follow_up_comment, default 150.' },
+  render: { type: 'object', description: 'Instead of ready media (queue only): { kind: "poster"|"infographic"|"carousel", spec: {...same fields as the make_* tool, with image_prompt} (or slides for a carousel), output: "media/<name>" }. The picture is generated before the post is due (render-pending), and the post is never published without it.' },
 };
 
 function guard(args, excludeId) {
@@ -90,13 +91,15 @@ const tools = [
     name: 'linkedin_make_carousel',
     description: 'Render a LinkedIn carousel PDF (1080×1350, built-in fonts, no dependencies) from slides. First slide = hook/cover, last = takeaway + question (kind "cta"). 6-12 slides, one idea per slide, ≤ 25 words of body per slide. Returns the PDF path to pass as `document`. Emoji are not drawn.',
     inputSchema: obj({
-      slides: { type: 'array', items: obj({ title: { type: 'string' }, body: { description: 'Text, or an array of bullet strings', anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] }, kind: { type: 'string', enum: ['cover', 'content', 'cta'] } }, ['title']) },
+      slides: { type: 'array', items: obj({ title: { type: 'string' }, body: { description: 'Text, or an array of bullet strings', anyOf: [{ type: 'string' }, { type: 'array', items: { type: 'string' } }] }, kind: { type: 'string', enum: ['cover', 'content', 'cta'] }, image: { type: 'string', description: 'Picture for this slide (absolute path): full-bleed on the cover/cta, a top band on content slides' }, image_prompt: { type: 'string', description: 'Or describe the picture and it is generated with AI (needs GEMINI_API_KEY). Use it at least on the cover.' } }, ['title']) },
       theme: { description: 'blue | dark | light | warm | green, or {bg,fg,accent,muted,card} as #RRGGBB', anyOf: [{ type: 'string' }, obj({ bg: { type: 'string' }, fg: { type: 'string' }, accent: { type: 'string' }, muted: { type: 'string' }, card: { type: 'string' } })] },
       author_name: { type: 'string' }, author_handle: { type: 'string', description: 'Short line under the name, e.g. headline' },
       swipe_label: { type: 'string', description: 'e.g. "Desliza »" (default "Swipe »")' },
       output: { type: 'string', description: 'Absolute .pdf path (default: ~/.linkedin-autopilot/carousels/)' },
     }, ['slides']),
-    handler: async (a) => require('./lib/carousel').makeCarousel(a.slides, a),
+    handler: async (a) => (a.slides || []).some((s) => s.image_prompt)
+      ? require('./lib/imagegen').renderDesign('carousel', a, { output: a.output || require('path').join(store.dataDir(), 'carousels', `carousel-${Date.now()}`), baseDir: '/' })
+      : require('./lib/carousel').makeCarousel(a.slides, a),
   },
   {
     name: 'linkedin_publish_post',
@@ -216,10 +219,22 @@ const tools = [
     },
   },
   {
+    name: 'linkedin_generate_image',
+    description: 'Generate an eye-catching picture with AI (Google Gemini image model; needs GEMINI_API_KEY, ~US$0.04 per image). By default it asks for NO text in the picture: put headlines and commands on top with linkedin_make_poster / linkedin_make_infographic so they are spelled exactly. Describe subject, setting, mood and colours; one clear focal point.',
+    inputSchema: obj({ prompt: { type: 'string' }, use: { type: 'string', enum: ['background', 'hero', 'full'], description: 'background: text will go on its lower part (default); hero: wide banner; full: the picture is the whole post' }, aspect_ratio: { type: 'string', description: '4:5 (default), 1:1, 16:9…' }, allow_text: { type: 'boolean', description: 'Let the model draw short words itself (may misspell)' }, output: { type: 'string', description: 'Absolute path' } }, ['prompt']),
+    handler: async (a) => require('./lib/imagegen').generateImage({ ...a, text: a.allow_text }),
+  },
+  {
+    name: 'linkedin_make_poster',
+    description: 'One striking single-image post: an AI picture filling the page with the exact headline drawn on it (JPEG + PDF). For opinions, stories, comparisons and announcements. Give image_prompt (generated, needs GEMINI_API_KEY) or image (a file).',
+    inputSchema: obj({ title: { type: 'string', description: 'Headline, ≤ 10 words' }, subtitle: { type: 'string' }, kicker: { type: 'string', description: 'Tiny label above the title, e.g. "GIT"' }, footer: { type: 'string' }, image_prompt: { type: 'string' }, image: { type: 'string' }, theme: { type: 'string' }, author_name: { type: 'string' }, author_handle: { type: 'string' }, output: { type: 'string', description: 'Absolute path (extension ignored)' } }, ['title']),
+    handler: async (a) => require('./lib/imagegen').renderDesign('poster', a, { output: a.output || require('path').join(store.dataDir(), 'images', `poster-${Date.now()}`), baseDir: '/', opts: a }),
+  },
+  {
     name: 'linkedin_make_infographic',
-    description: 'Render a one-page cheat-sheet image (1080×1350 style, PNG + PDF): a title, optional subtitle/footer and 2-10 items {title, body}. The single-image format for tools, commands and comparisons. Post the PNG with images: [png].',
-    inputSchema: obj({ title: { type: 'string' }, subtitle: { type: 'string' }, footer: { type: 'string', description: 'Short label bottom-right, e.g. "Guárdalo"' }, items: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, body: { type: 'string' } } } }, theme: { type: 'string' }, author_name: { type: 'string' }, author_handle: { type: 'string' }, output: { type: 'string', description: 'Absolute path of the .png/.pdf to write' } }, ['title', 'items']),
-    handler: async (a) => require('./lib/carousel').makeInfographic(a, a),
+    description: 'Render a one-page cheat-sheet image (1080×1350, image + PDF): a title, optional subtitle/footer and 2-10 items {title, body}. Add image_prompt for an AI-generated hero picture on top (the text stays exact). The single-image format for tools, commands and comparisons. Post the image with images: [image].',
+    inputSchema: obj({ title: { type: 'string' }, subtitle: { type: 'string' }, footer: { type: 'string', description: 'Short label bottom-right, e.g. "Guárdalo"' }, items: { type: 'array', items: { type: 'object', properties: { title: { type: 'string' }, body: { type: 'string' } } } }, image_prompt: { type: 'string', description: 'AI hero picture (needs GEMINI_API_KEY)' }, image: { type: 'string', description: 'Or an existing picture (absolute path)' }, theme: { type: 'string' }, author_name: { type: 'string' }, author_handle: { type: 'string' }, output: { type: 'string', description: 'Absolute path (extension ignored)' } }, ['title', 'items']),
+    handler: async (a) => require('./lib/imagegen').renderDesign('infographic', a, { output: a.output || require('path').join(store.dataDir(), 'images', `infographic-${Date.now()}`), baseDir: '/', opts: a }),
   },
   {
     name: 'linkedin_import_analytics',

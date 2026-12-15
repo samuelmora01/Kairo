@@ -91,8 +91,38 @@ const THEMES = {
 };
 
 class Page {
-  constructor() { this.ops = []; }
+  constructor() { this.ops = []; this.images = []; this.alphas = new Set(); }
   rect(x, y, w, h, color) { this.ops.push(`${hex(color)} rg ${x} ${H - y - h} ${w} ${h} re f`); }
+  // Semi-transparent rectangle (alpha 0-1, kept to 0.1%).
+  shade(x, y, w, h, color, alpha) {
+    const a = Math.round(Math.min(1, Math.max(0, alpha)) * 1000);
+    if (!a) return;
+    this.alphas.add(a);
+    this.ops.push(`q /GA${a} gs ${hex(color)} rg ${x.toFixed(2)} ${(H - y - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f Q`);
+  }
+  // Fade from transparent at y to `to` alpha at y+h (and solid below). Layers all run
+  // down to the bottom of the box, so there are no seams between bands.
+  fade(x, y, w, h, color, to) {
+    const steps = 60;
+    const A = (k) => to * Math.min(1, Math.pow(k, 0.9) * 1.25);
+    for (let i = 1; i <= steps; i++) {
+      const prev = A((i - 1) / steps);
+      const a = 1 - (1 - A(i / steps)) / (1 - prev);
+      const top = y + ((i - 1) * h) / steps;
+      this.shade(x, top, w, y + h - top, color, a);
+    }
+  }
+  // Draw an image (from lib/image) filling the box, cropped like CSS object-fit: cover.
+  image(img, x, y, w, h) {
+    const name = `Im${this.images.length + 1}`;
+    this.images.push({ name, img });
+    const s = Math.max(w / img.width, h / img.height);
+    const iw = img.width * s;
+    const ih = img.height * s;
+    const ix = x + (w - iw) / 2;
+    const iy = y + (h - ih) / 2;
+    this.ops.push(`q ${x} ${H - y - h} ${w} ${h} re W n ${iw.toFixed(2)} 0 0 ${ih.toFixed(2)} ${ix.toFixed(2)} ${(H - iy - ih).toFixed(2)} cm /${name} Do Q`);
+  }
   text(s, x, y, size, bold, color) { this.ops.push(`BT /${bold ? 'F2' : 'F1'} ${size} Tf ${hex(color)} rg ${x.toFixed(1)} ${(H - y - size * 0.8).toFixed(1)} Td ${enc(s)} Tj ET`); }
 }
 
@@ -117,6 +147,17 @@ function renderSlide(slide, i, n, o, t) {
   const kind = slide.kind || (i === 0 ? 'cover' : i === n - 1 && n > 2 ? 'cta' : 'content');
   const innerW = W - 2 * M;
   p.rect(0, 0, W, H, t.bg);
+  const art = slide.image ? loadArt(slide.image) : null;
+  const fullArt = art && kind !== 'content';
+  const BAND = 470;
+  if (fullArt) {
+    p.image(art, 0, 0, W, H);
+    p.shade(0, 0, W, H, t.bg, 0.1);
+    p.fade(0, H * 0.18, W, H * 0.82, t.bg, 0.97);
+  } else if (art) {
+    p.image(art, 0, 0, W, BAND);
+    p.fade(0, BAND * 0.45, W, BAND * 0.55 + 1, t.bg, 1);
+  }
 
   // footer
   const footY = H - M - 44;
@@ -130,11 +171,21 @@ function renderSlide(slide, i, n, o, t) {
     p.text(swipe, W - M - textWidth(swipe, 26, true), footY + 40, 26, true, t.accent);
   }
 
-  const top = M + 20;
+  const top = art && !fullArt ? BAND + 10 : M + 20;
   const bottom = footY - 70;
   const warnings = [];
 
-  if (kind === 'cover') {
+  if (fullArt) {
+    // Text sits on the dark lower part of the picture.
+    const title = fit(slide.title || '', { maxW: innerW, maxH: 430, start: kind === 'cover' ? 96 : 80, min: 48, bold: true, leading: 1.1 });
+    const sub = slide.body ? fit(Array.isArray(slide.body) ? slide.body.join('\n') : slide.body, { maxW: innerW, maxH: 220, start: 42, min: 26, bold: false, leading: 1.28 }) : null;
+    let y = bottom - title.height - (sub ? sub.height + 34 : 0);
+    p.rect(M, y - 44, 120, 12, t.accent);
+    y = drawBlock(p, title, M, y, true, t.fg) + 34;
+    if (sub) drawBlock(p, sub, M, y, false, kind === 'cover' ? t.muted : t.fg);
+    if (title.truncated) warnings.push(`slide ${i + 1}: title cut`);
+    if (sub && sub.truncated) warnings.push(`slide ${i + 1}: text cut`);
+  } else if (kind === 'cover') {
     p.rect(M, top, 120, 12, t.accent);
     let y = top + 80;
     const title = fit(slide.title || '', { maxW: innerW, maxH: (bottom - y) * 0.68, start: 104, min: 56, bold: true, leading: 1.12 });
@@ -171,7 +222,13 @@ function renderSlide(slide, i, n, o, t) {
     }
     if (title.truncated) warnings.push(`slide ${i + 1}: title cut`);
   }
-  return { ops: p.ops.join('\n'), warnings };
+  return { page: p, warnings };
+}
+
+const artCache = new Map();
+function loadArt(file) {
+  if (!artCache.has(file)) artCache.set(file, require('./image').readImage(file));
+  return artCache.get(file);
 }
 
 function buildPdf(pages, meta) {
@@ -182,10 +239,17 @@ function buildPdf(pages, meta) {
   const f1 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
   const f2 = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const kids = [];
-  for (const ops of pages) {
+  for (const pg of pages) {
+    const ops = typeof pg === 'string' ? pg : pg.ops.join('\n');
     const stream = Buffer.from(ops, 'latin1');
     const content = add(`<< /Length ${stream.length} >>\nstream\n${ops}\nendstream`);
-    kids.push(add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >> >> /Contents ${content} 0 R >>`));
+    let extra = '';
+    if (pg.images && pg.images.length) {
+      const xo = pg.images.map(({ name, img }) => `/${name} ${add(`<< /Type /XObject /Subtype /Image ${img.dict} /Length ${img.data.length} >>\nstream\n${img.data.toString('latin1')}\nendstream`)} 0 R`);
+      extra += ` /XObject << ${xo.join(' ')} >>`;
+    }
+    if (pg.alphas && pg.alphas.size) extra += ` /ExtGState << ${[...pg.alphas].map((a) => `/GA${a} << /ca ${(a / 1000).toFixed(3)} /CA ${(a / 1000).toFixed(3)} >>`).join(' ')} >>`;
+    kids.push(add(`<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /Font << /F1 ${f1} 0 R /F2 ${f2} 0 R >>${extra} >> /Contents ${content} 0 R >>`));
   }
   objs[catalog - 1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R >>`;
   objs[pagesObj - 1] = `<< /Type /Pages /Kids [${kids.map((k) => `${k} 0 R`).join(' ')}] /Count ${kids.length} >>`;
@@ -214,9 +278,10 @@ function makeCarousel(slides, opts = {}) {
   const pages = slides.map((s, i) => {
     const slide = { ...s };
     if (!slide.kind && i > 0 && !(i === slides.length - 1 && slides.length > 2)) slide.number = ++n;
+    if (slide.image && opts.base_dir) slide.image = path.resolve(opts.base_dir, slide.image);
     const r = renderSlide(slide, i, slides.length, opts, t);
     warnings.push(...r.warnings);
-    return r.ops;
+    return r.page;
   });
   const dropped = slides.flatMap((s) => [s.title, ...[].concat(s.body || [])]).join(' ');
   if (clean(dropped).replace(/\s/g, '').length < String(dropped).replace(/[\s‍️]/g, '').length * 0.98) warnings.push('Some characters (emoji or rare symbols) cannot be drawn with the built-in fonts and were removed.');
@@ -242,9 +307,20 @@ function makeInfographic(spec, opts = {}) {
   const MI = 64; // tighter margin: more room for content
   const fullW = W - 2 * MI;
   p.rect(0, 0, W, H, t.bg);
-  p.rect(MI, 56, 110, 10, t.accent);
-  let y = 92;
+  const art = spec.image ? loadArt(path.resolve(opts.base_dir || '.', spec.image)) : null;
   const title = fit(spec.title || '', { maxW: fullW, maxH: 190, start: 72, min: 44, bold: true, leading: 1.1 });
+  let y;
+  if (art) {
+    // Hero picture on top, title over its faded lower edge.
+    const HERO = items.length > 6 ? 430 : 500;
+    p.image(art, 0, 0, W, HERO);
+    p.fade(0, HERO * 0.35, W, HERO * 0.65 + 1, t.bg, 1);
+    y = HERO - title.height - 6;
+    p.rect(MI, y - 30, 110, 10, t.accent);
+  } else {
+    p.rect(MI, 56, 110, 10, t.accent);
+    y = 92;
+  }
   y = drawBlock(p, title, MI, y, true, t.fg) + 14;
   if (spec.subtitle) {
     const sub = fit(spec.subtitle, { maxW: fullW, maxH: 70, start: 30, min: 22, bold: false });
@@ -278,20 +354,64 @@ function makeInfographic(spec, opts = {}) {
   if (opts.author_handle) p.text(clean(opts.author_handle), MI, footY + 32, 22, false, t.muted);
   if (spec.footer) { const f = clean(spec.footer); p.text(f, W - MI - textWidth(f, 24, true), footY + 8, 24, true, t.accent); }
   if (title.truncated) warnings.push('title cut');
-  const pdf = buildPdf([p.ops.join('\n')], { title: spec.title, author: opts.author_name });
-  const output = path.resolve(opts.output || path.join(require('./store').dataDir(), 'images', `infographic-${Date.now()}.pdf`));
-  const pdfPath = output.replace(/\.png$/i, '.pdf');
-  fs.mkdirSync(path.dirname(pdfPath), { recursive: true });
-  fs.writeFileSync(pdfPath, pdf);
-  let png = null;
-  try {
-    const base = pdfPath.replace(/\.pdf$/i, '');
-    require('child_process').execFileSync('pdftoppm', ['-png', '-r', '108', '-singlefile', pdfPath, base], { stdio: 'ignore' });
-    png = `${base}.png`;
-  } catch {
-    warnings.push('pdftoppm (poppler-utils) not found: only the PDF was written. Install poppler to get the PNG, or post the PDF as a one-page document.');
-  }
-  return { pdf: pdfPath, png, items: items.length, warnings };
+  const r = writePage(p, { title: spec.title, author: opts.author_name }, opts.output, 'infographic', warnings);
+  return { ...r, items: items.length, ai_art: !!art, warnings };
 }
 
-module.exports = { makeCarousel, makeInfographic, wrap, textWidth, clean, THEMES };
+/**
+ * Poster: one eye-catching image (AI-generated art) filling the page, with the exact
+ * title/subtitle drawn on top. For opinions, stories and announcements.
+ * spec: { image, title, subtitle?, kicker?, footer? }
+ */
+function makePoster(spec, opts = {}) {
+  if (!spec.image) throw new Error('A poster needs an image (generate one with generate-image / linkedin_generate_image).');
+  if (!spec.title) throw new Error('A poster needs a title.');
+  const t = typeof opts.theme === 'object' && opts.theme ? { ...THEMES.dark, ...opts.theme } : THEMES[opts.theme || 'dark'];
+  if (!t) throw new Error(`Unknown theme ${opts.theme}.`);
+  const art = loadArt(path.resolve(opts.base_dir || '.', spec.image));
+  const p = new Page();
+  const warnings = [];
+  const MI = 80;
+  const fullW = W - 2 * MI;
+  p.rect(0, 0, W, H, t.bg);
+  p.image(art, 0, 0, W, H);
+  p.shade(0, 0, W, H, t.bg, 0.1);
+  p.fade(0, H * 0.18, W, H * 0.82, t.bg, 0.97);
+  const footY = H - 64 - 30;
+  const title = fit(spec.title, { maxW: fullW, maxH: 420, start: 100, min: 52, bold: true, leading: 1.08 });
+  const sub = spec.subtitle ? fit(spec.subtitle, { maxW: fullW, maxH: 170, start: 40, min: 26, bold: false, leading: 1.28 }) : null;
+  let y = footY - 60 - title.height - (sub ? sub.height + 30 : 0);
+  if (spec.kicker) { const k = clean(spec.kicker).toUpperCase(); p.text(k, MI, y - 64, 28, true, t.accent); }
+  else p.rect(MI, y - 44, 120, 12, t.accent);
+  y = drawBlock(p, title, MI, y, true, t.fg) + 30;
+  if (sub) drawBlock(p, sub, MI, y, false, t.muted);
+  if (opts.author_name) p.text(clean(opts.author_name), MI, footY, 26, true, t.fg);
+  if (opts.author_handle) p.text(clean(opts.author_handle), MI, footY + 32, 22, false, t.muted);
+  if (spec.footer) { const f = clean(spec.footer); p.text(f, W - MI - textWidth(f, 24, true), footY + 8, 24, true, t.accent); }
+  if (title.truncated) warnings.push('title cut — shorten it');
+  if (sub && sub.truncated) warnings.push('subtitle cut — shorten it');
+  const r = writePage(p, { title: spec.title, author: opts.author_name }, opts.output, 'poster', warnings);
+  return { ...r, warnings };
+}
+
+// Write a one-page PDF and, with poppler's pdftoppm, a PNG next to it (LinkedIn image posts need PNG/JPG).
+function writePage(p, meta, out, kind, warnings) {
+  const pdf = buildPdf([p], meta);
+  const output = path.resolve(out || path.join(require('./store').dataDir(), 'images', `${kind}-${Date.now()}.pdf`));
+  const pdfPath = output.replace(/\.(png|jpe?g)$/i, '.pdf');
+  fs.mkdirSync(path.dirname(pdfPath), { recursive: true });
+  fs.writeFileSync(pdfPath, pdf);
+  // Pages with a picture are exported as JPEG (much smaller than PNG for photo-like art).
+  const jpeg = p.images.length > 0 || /\.jpe?g$/i.test(output);
+  let image = null;
+  try {
+    const base = pdfPath.replace(/\.pdf$/i, '');
+    require('child_process').execFileSync('pdftoppm', [...(jpeg ? ['-jpeg', '-jpegopt', 'quality=92'] : ['-png']), '-r', '108', '-singlefile', pdfPath, base], { stdio: 'ignore' });
+    image = `${base}.${jpeg ? 'jpg' : 'png'}`;
+  } catch {
+    warnings.push('pdftoppm (poppler-utils) not found: only the PDF was written. Install poppler to get the image, or post the PDF as a one-page document.');
+  }
+  return { pdf: pdfPath, image, png: image };
+}
+
+module.exports = { makeCarousel, makeInfographic, makePoster, wrap, textWidth, clean, THEMES };

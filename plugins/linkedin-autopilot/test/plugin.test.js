@@ -393,7 +393,7 @@ test('MCP server speaks JSON-RPC over stdio', async () => {
   const byId = Object.fromEntries(out.map((m) => [m.id, m]));
   assert.strictEqual(byId[1].result.serverInfo.name, 'linkedin-autopilot');
   const names = byId[2].result.tools.map((t) => t.name);
-  for (const n of ['linkedin_import_analytics', 'linkedin_make_infographic', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
+  for (const n of ['linkedin_generate_image', 'linkedin_make_poster', 'linkedin_import_analytics', 'linkedin_make_infographic', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
   assert.ok(byId[2].result.tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
   assert.match(byId[3].result.content[0].text, /"score"/);
   assert.match(byId[4].result.content[0].text, /urn:li:share:/);
@@ -475,4 +475,83 @@ test('infographic: one page PDF with cards, rejects empty specs', () => {
   assert.strictEqual((pdf.match(/\/Type \/Page\b/g) || []).length, 1);
   assert.throws(() => makeInfographic({ title: 'x', items: [] }, { output: out }));
   for (const f of [out, out.replace(/\.pdf$/, '.png')]) if (fs.existsSync(f)) fs.unlinkSync(f);
+});
+
+// ---------- AI pictures (Gemini) and render-pending ----------
+function tinyPng(w = 40, h = 50) {
+  const rows = [];
+  for (let y = 0; y < h; y++) { const px = []; for (let x = 0; x < w; x++) px.push((x * 6) & 255, (y * 5) & 255, 160); const sub = y % 2 === 1; rows.push(Buffer.from([sub ? 1 : 0, ...px.map((v, i) => (sub && i >= 3 ? v - px[i - 3] : v) & 255)])); }
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const crc = Buffer.alloc(4); crc.writeUInt32BE(zlib.crc32 ? zlib.crc32(Buffer.concat([Buffer.from(type), data])) : 0); return Buffer.concat([len, Buffer.from(type), data, crc]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]);
+}
+
+test('PNG reader undoes row filters; poster/infographic/carousel embed the picture', () => {
+  const { readImage } = require('../lib/image');
+  const img = readImage(tinyPng(40, 50));
+  assert.strictEqual(img.width, 40);
+  const rgb = zlib.inflateSync(img.data);
+  assert.strictEqual(rgb.length, 40 * 50 * 3);
+  assert.deepStrictEqual([...rgb.slice(3 * 41, 3 * 41 + 3)], [6, 5, 160], 'pixel (1,1) after Sub filter');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'la-art-'));
+  fs.writeFileSync(path.join(dir, 'art.png'), tinyPng());
+  const c = require('../lib/carousel');
+  const poster = c.makePoster({ image: 'art.png', title: 'Nadie te dice esto', subtitle: 'sub' }, { base_dir: dir, output: path.join(dir, 'p.pdf') });
+  const pdf = fs.readFileSync(poster.pdf, 'latin1');
+  assert.match(pdf, /\/Subtype \/Image/);
+  assert.match(pdf, /\/ExtGState/);
+  const car = c.makeCarousel([{ title: 'Cover', image: 'art.png' }, { title: 'Two', body: 'b', image: 'art.png' }, { title: 'End', kind: 'cta' }], { base_dir: dir, output: path.join(dir, 'c.pdf') });
+  assert.strictEqual(car.pages, 3);
+  assert.throws(() => c.makePoster({ title: 'x' }), /image/);
+});
+
+test('generate-image calls Gemini without text in the picture; render-pending fills the queue; no key = wait, never publish without it', async () => {
+  reset();
+  const seen = [];
+  const g = http.createServer((req, res) => {
+    let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => {
+      seen.push({ url: req.url, key: req.headers['x-goog-api-key'], body: JSON.parse(b) });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'ok' }, { inlineData: { mimeType: 'image/png', data: tinyPng().toString('base64') } }] } }] }));
+    });
+  });
+  await new Promise((r) => g.listen(0, '127.0.0.1', r));
+  process.env.GEMINI_API_BASE = `http://127.0.0.1:${g.address().port}`;
+  const ig = require('../lib/imagegen');
+  try {
+    // No key yet, post far away: stays pending.
+    delete process.env.GEMINI_API_KEY;
+    const q = store.addToQueue({ text: 'Post con póster', publish_at: new Date(Date.now() + 3 * 86400000).toISOString(), render: { kind: 'poster', spec: { title: 'Titular exacto', image_prompt: 'a glowing laptop on a desk at night' }, output: 'media/test-poster' } });
+    const w = await ig.renderPending();
+    assert.ok(w.results[0].waiting_for_key);
+    assert.ok(!store.loadQueue().find((x) => x.id === q.id).render.done);
+
+    process.env.GEMINI_API_KEY = 'gem-key';
+    const r = await ig.renderPending();
+    assert.strictEqual(r.rendered, 1, JSON.stringify(r));
+    assert.strictEqual(seen[0].key, 'gem-key');
+    assert.match(seen[0].url, /gemini-2\.5-flash-image:generateContent$/);
+    const prompt = seen[0].body.contents[0].parts[0].text;
+    assert.match(prompt, /glowing laptop/);
+    assert.match(prompt, /no text/i);
+    assert.strictEqual(seen[0].body.generationConfig.imageConfig.aspectRatio, '4:5');
+    const item = store.loadQueue().find((x) => x.id === q.id);
+    assert.ok(item.render.done);
+    assert.ok(item.images && item.images.length === 1 || item.render.warnings.length, 'image set (or poppler missing)');
+    assert.ok(fs.existsSync(path.join(home, item.render.art[0])), 'AI art saved next to the post');
+    assert.ok((await ig.renderPending()).rendered === 0, 'not rendered twice');
+
+    // A due post whose picture cannot be made is never published as plain text.
+    delete process.env.GEMINI_API_KEY;
+    const due = store.addToQueue({ text: 'Otro post con póster distinto', publish_at: new Date(Date.now() - 60000).toISOString(), render: { kind: 'poster', spec: { title: 'T', image_prompt: 'x' } } });
+    const before = calls.length;
+    const pub = await publishDue({ max: 5 });
+    const res = pub.results.find((x) => x.id === due.id);
+    assert.strictEqual(res.ok, false);
+    assert.strictEqual(store.loadQueue().find((x) => x.id === due.id).status, 'failed');
+    assert.ok(!calls.slice(before).some((c) => c.url === '/rest/posts' && c.body.includes('Otro post')), 'not posted');
+  } finally {
+    delete process.env.GEMINI_API_KEY; delete process.env.GEMINI_API_BASE;
+    g.close();
+  }
 });

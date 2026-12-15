@@ -32,16 +32,26 @@ Read, in this order, and obey them:
   show working; at most one experimental topic per week, labelled with tag `experimento`.
 - Times: `cli.js slots <n>` (timezone-aware, keeps the minimum gap). Leave ≥3 days after any post that
   is still getting traction.
-- Format: whatever the lessons say wins. For cheat-sheets/lists, make a carousel PDF: write
-  `slides.json` (5-9 slides: a cover with the hook, one idea per slide with a short title and 1-3 lines
-  or a command, a final slide with the question and "guárdalo") and run
-  `cli.js carousel slides.json --out data/media/<yyyy-mm-dd>-<slug>.pdf`. Use the theme in profile.md if any.
-  For a single-image cheat-sheet (infographic), write `info.json`
-  `{ "title", "subtitle", "items": [{ "title", "body" }] (4-10), "footer": "Guárdalo" }` and run
-  `cli.js infographic info.json --out data/media/<yyyy-mm-dd>-<slug>.png`; post it with `"images": ["media/….png"]`.
-  Check facts: real commands, real tool names, no invented numbers.
+- Format: whatever the lessons say wins. Every post gets an eye-catching visual with **AI-generated art**
+  (Gemini, rendered by GitHub Actions with the `GEMINI_API_KEY` secret right after you push). You do NOT
+  make the files: give each post a `render` object and the cloud draws it. The exact words (titles,
+  commands) are drawn by the plugin on top of the picture, so they are never misspelled. Pick the kind:
+  - `poster` (opinion, story, comparison, career, announcement): `{ "kind": "poster", "spec": { "image_prompt",
+    "kicker": "GIT", "title": "≤ 9 words, the hook", "subtitle", "footer": "Guárdalo" }, "output": "media/<yyyy-mm-dd>-<slug>" }`
+  - `infographic` (cheat-sheet of commands/tools on one image): `{ "kind": "infographic", "spec": { "image_prompt",
+    "title", "subtitle", "items": [{ "title", "body" }] (4-8), "footer": "Guárdalo" }, "output": … }`
+  - `carousel` (step by step, frameworks; 6-9 slides: cover with the hook, one idea per slide, last slide with
+    the question and "guárdalo"): `{ "kind": "carousel", "slides": [{ "title", "body", "image_prompt" (on the
+    cover; optional on the last slide) }, …], "output": … }` and set the post's `document_title`.
+  Add to every spec the look from profile.md (default `"theme": "dark"`, `"author_name"`; `"swipe_label": "Desliza »"` on carousels).
+- Writing `image_prompt` (English works best): one concrete scene with a single focal point that makes people
+  stop scrolling — subject, setting, lighting, 2-3 colours that match the theme (default: deep navy/purple
+  with cyan and orange glow). Metaphors beat literal screenshots (a git branch as a glowing tree, a robot
+  pair-programming, a developer at night with neon reflections). Never ask for text, logos, real people
+  or brand marks (the plugin already adds "no text"). Vary the scenes week to week.
+- Check facts: real commands, real tool names, no invented numbers.
 - Format experiment (while `data/experiment.json` exists and says `"status": "running"`): each week
-  publish one post as a carousel (tag `formato-carrusel`) and one as a single infographic image (tag
+  publish one cheat-sheet as a `carousel` (tag `formato-carrusel`) and one as an `infographic` (tag
   `formato-imagen`), on comparable topics and on the same weekday/time across weeks. When both tags
   have at least `min_posts_each` posts older than 7 days, compare median impressions in `cli.js report`
   (by tag), write the winner and the numbers to `data/experiment.json` (`"status": "done"`) and add a
@@ -50,7 +60,7 @@ Read, in this order, and obey them:
   closing question. Add `first_comment` (a resource or extra tip, links go here) and
   `follow_up_comment` (a genuinely useful "bonus" comment posted ~2.5 h later — not bait).
 - Write all posts to `data/next-week.json` as an array of objects:
-  `{ "text", "publish_at", "document": "media/….pdf" | "images": ["media/….png"], "document_title", "first_comment",
+  `{ "text", "publish_at", "render": { … }, "document_title" (carousels), "alt_texts": ["…"] (images), "first_comment",
      "follow_up_comment", "tags": ["pillar"] }` — paths relative to `data/`.
 - Queue them: `cli.js schedule data/next-week.json --min-score 85`. If a post is refused (score,
   duplicate, missing file), rewrite it and try again. Then delete `data/next-week.json`.

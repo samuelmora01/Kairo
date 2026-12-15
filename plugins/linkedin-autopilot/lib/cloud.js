@@ -67,6 +67,7 @@ function steps(dataRepo) {
     `Commit and push this folder to the PRIVATE repository ${dataRepo}.`,
     'GitHub → the repository → Settings → Secrets and variables → Actions → New repository secret: LINKEDIN_ACCESS_TOKEN = your token.',
     'Same page, Variables tab: LINKEDIN_TOKEN_EXPIRES_AT = the expiry date (e.g. 2027-02-13) so the workflow warns you 7 days before.',
+    'For AI pictures: Google AI Studio (aistudio.google.com) → Get API key, enable billing (image models are paid, about US$0.04 per image), and add it as the secret GEMINI_API_KEY. Without it, posts go out with the plain designs.',
     'Actions tab → "LinkedIn autopilot" → Run workflow once to check it is green.',
     'Create a weekly scheduled Claude task (claude.ai/code → Scheduled, or /schedule) whose prompt is: "Follow WEEKLY_WRITER.md in ' + dataRepo + '".',
   ];
@@ -78,7 +79,7 @@ function readme(dataRepo, pluginRepo) {
 **Keep this repository private.** It holds the queue, history and lessons of
 [linkedin-autopilot](https://github.com/${pluginRepo}).
 
-- \`.github/workflows/linkedin-autopilot.yml\` publishes due posts every 20 min and posts the
+- \`.github/workflows/linkedin-autopilot.yml\` generates the AI pictures of new posts (Gemini), publishes due posts every 20 min and posts the
   follow-up comments. It always uses the latest version of the plugin.
 - \`WEEKLY_WRITER.md\` is what the weekly Claude task follows to write the next posts.
 - \`data/\` is the plugin's data folder: \`queue.json\` (edit or delete posts before they go out),

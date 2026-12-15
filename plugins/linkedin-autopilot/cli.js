@@ -34,7 +34,10 @@ Usage:
   linkedin-autopilot schedule <post.json>  Queue a post (JSON with text, publish_at, document, first_comment, follow_up_comment…); checks score and duplicates
   linkedin-autopilot token-check [--warn-days 7]   Exit 1 if the token expires soon (for CI alerts)
   linkedin-autopilot init-cloud <repo folder> --repo owner/name [--timezone America/Bogota]   Set up the cloud autopilot (GitHub Actions + weekly writer)
-  linkedin-autopilot infographic spec.json [--out img.png] [--theme dark]   One-page cheat-sheet image (PNG needs poppler's pdftoppm)
+  linkedin-autopilot infographic spec.json [--out img] [--theme dark]   One-page cheat-sheet image; "image_prompt" adds AI art on top
+  linkedin-autopilot poster spec.json [--out img]   AI picture + exact headline on it ({ image_prompt, title, subtitle, kicker, footer })
+  linkedin-autopilot generate-image "prompt" [--out art.png] [--aspect 4:5] [--use background|hero|full] [--allow-text]   Needs GEMINI_API_KEY
+  linkedin-autopilot render-pending [--dry]   Generate the pictures of queued posts that carry "render" (cloud step)
   linkedin-autopilot import-analytics <export.xlsx>   Load LinkedIn's Analytics → Content export (real impressions per post)
   linkedin-autopilot learn add --kind works|avoid|style|audience|fact --text "…" [--evidence "…"] | learn remove <id>
   linkedin-autopilot doctor                Health check
@@ -142,6 +145,11 @@ async function main() {
         if (lint.score < minScore) throw new Error(`Score ${lint.score} < ${minScore} for "${lint.hook}": ${lint.warnings.join(' | ')}`);
         const dup = it.allow_duplicate ? null : planner.findDuplicate(it.text);
         if (dup) throw new Error(`Near-duplicate (${Math.round(dup.score * 100)}%) of ${dup.where} post ${dup.ref}: rewrite it.`);
+        if (it.render) {
+          if (!['poster', 'infographic', 'carousel'].includes(it.render.kind)) throw new Error('render.kind must be poster, infographic or carousel.');
+          if (!it.render.spec && !it.render.slides) throw new Error('render needs a spec (or slides for a carousel).');
+          if (it.render.kind === 'poster' && !(it.render.spec.image || it.render.spec.image_prompt)) throw new Error('A poster needs spec.image_prompt.');
+        }
         const m = withMediaPaths(it);
         for (const p of [].concat(m.images || [], m.document || [], m.video || [])) if (!fs.existsSync(p)) throw new Error(`Media not found: ${p}`);
         const q = store.addToQueue(it);
@@ -158,10 +166,16 @@ async function main() {
     }
     case 'init-cloud':
       return print(require('./lib/cloud').initCloud({ dir: args._[1], dataRepo: args.repo, timezone: args.timezone, withData: !args['no-data'] }));
-    case 'infographic': {
+    case 'infographic':
+    case 'poster': {
       const spec = JSON.parse(fs.readFileSync(args._[1], 'utf8'));
-      return print(require('./lib/carousel').makeInfographic(spec, { ...spec, output: args.out, ...(args.theme ? { theme: args.theme } : {}) }));
+      const out = args.out || args._[1].replace(/\.json$/i, '');
+      return print(await require('./lib/imagegen').renderDesign(cmd, spec, { output: path.resolve(out), baseDir: path.dirname(path.resolve(args._[1])), opts: args.theme ? { theme: args.theme } : {} }));
     }
+    case 'generate-image':
+      return print(await require('./lib/imagegen').generateImage({ prompt: args._.slice(1).join(' '), output: args.out, aspect_ratio: args.aspect, use: args.use, text: !!args['allow-text'], model: args.model }));
+    case 'render-pending':
+      return print(await require('./lib/imagegen').renderPending({ dry: !!args.dry }));
     case 'import-analytics':
       return print(require('./lib/analytics').importAnalytics(args._[1]));
     case 'learn': {
