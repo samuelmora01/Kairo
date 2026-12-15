@@ -19,7 +19,7 @@
 ## Instalación
 
 ```bash
-claude plugin marketplace add GITHUB_USER/linkedin-autopilot
+claude plugin marketplace add samuelmora01/linkedin-autopilot
 ```
 
 ```bash
@@ -59,4 +59,4 @@ También puedes pedirlo con tus palabras, por ejemplo: *"convierte este artícul
 
 ## Licencia
 
-MIT © AUTHOR_NAME
+MIT © samuelmora01

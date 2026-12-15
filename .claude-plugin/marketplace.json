@@ -1,14 +1,21 @@
 {
   "name": "linkedin-autopilot",
   "description": "LinkedIn Autopilot: publish and schedule posts on your personal LinkedIn profile from Claude Code.",
-  "owner": { "name": "AUTHOR_NAME" },
+  "owner": {
+    "name": "samuelmora01",
+    "url": "https://github.com/samuelmora01"
+  },
   "plugins": [
     {
       "name": "linkedin-autopilot",
       "source": "./plugins/linkedin-autopilot",
       "description": "Write, schedule and publish high-reach posts on your personal LinkedIn profile with the official API.",
       "category": "productivity",
-      "tags": ["linkedin", "social-media", "marketing"]
+      "tags": [
+        "linkedin",
+        "social-media",
+        "marketing"
+      ]
     }
   ]
 }

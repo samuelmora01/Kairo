@@ -23,7 +23,7 @@
 ## Install
 
 ```bash
-claude plugin marketplace add GITHUB_USER/linkedin-autopilot
+claude plugin marketplace add samuelmora01/linkedin-autopilot
 ```
 
 ```bash
@@ -113,4 +113,4 @@ The 16 end-to-end tests run against a fake LinkedIn API. They cover version fall
 
 ## License
 
-MIT © AUTHOR_NAME
+MIT © samuelmora01
