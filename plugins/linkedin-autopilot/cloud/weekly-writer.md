@@ -11,21 +11,19 @@ language. Never put tokens or secrets in files.
 - Run every command as `LINKEDIN_AUTOPILOT_HOME=<data repo>/data node /tmp/plugin/plugins/linkedin-autopilot/cli.js …`
   (add `NODE_USE_ENV_PROXY=1` if the network uses a proxy). No LinkedIn token is needed here.
 
-## 2. Learn before writing
-First, new data from LinkedIn: run `cli.js insights --inbox` — it imports any `.xlsx` in `data/inbox/`
-(the user's export from profile → Analytics → Content → Export), moves it to `data/inbox/done/` and
-rewrites `data/INSIGHTS.md` (what works, what flops, best days/hours, recommendations). Read INSIGHTS.md.
-Then compare it and `cli.js report` with `cli.js lessons`: add what the new numbers prove (`cli.js learn add --kind works|avoid --text "…" --evidence "<post, impressions>"`) and
-remove a lesson the numbers now contradict (`cli.js learn remove <id>`). Never invent evidence.
-
-Read, in this order, and obey them:
-1. `data/lessons.json` (`cli.js lessons`): the user's own rules from real results — they beat any generic advice.
-2. `data/profile.md`: pillars, audience, tone, posts per week, approval mode.
-3. `data/voice-samples.md`: copy the voice, not the topics.
-4. `cli.js report`: what performed best (median impressions by format, tag, weekday; top and worst hooks).
-5. `cli.js queue` and `data/history.json`: what is already scheduled or published — never repeat a topic
-   from the last 90 days and never repeat a worst-hook pattern.
-6. The plugin's playbook: `/tmp/plugin/plugins/linkedin-autopilot/skills/linkedin-growth/SKILL.md`.
+## 2. Learn before writing (keep it cheap)
+1. `cli.js fetch-metrics` then `cli.js insights --inbox`: new numbers (LinkedIn API if granted, or any
+   `.xlsx` in `data/inbox/`) and a fresh `data/INSIGHTS.md`.
+2. `cli.js brief`: ONE compact text with everything you need — profile, settings, the lessons (with
+   ids), what the numbers say (best/weak topics, days, hours, what to do now), posts of the last 90 days
+   (never repeat their topics or a weak hook), the queue, 3 voice samples and the next free slots.
+   Obey it. Do NOT open `history.json`, `voice-samples.md`, `lessons.json` or `INSIGHTS.md` in full:
+   the brief already has what matters; open one only for a specific doubt, and only the part you need.
+3. Lessons: add what new numbers prove (`cli.js learn add --kind works|avoid --text "…" --evidence
+   "<post, impressions>"`), remove one they contradict (`cli.js learn remove <id>`). Never invent
+   evidence. Change settings days/slots only with ≥ 3 posts per group.
+4. The playbook (`/tmp/plugin/plugins/linkedin-autopilot/skills/linkedin-growth/SKILL.md`): read it
+   only while the brief lists fewer than 8 lessons; after that the lessons already carry it.
 
 ## 3. Write the week
 - Number of posts: from profile.md (default 2). Pick topics in the pillars that the lessons and report
@@ -33,8 +31,7 @@ Read, in this order, and obey them:
 - Times: `cli.js slots <n>` (timezone-aware, keeps the minimum gap). Leave ≥3 days after any post that
   is still getting traction.
 - Hour test (LinkedIn's export has dates but no times, so learn the best hour from your own posts):
-  while `cli.js report` → `by_hour_local` has fewer than 3 posts with metrics in each slot of the
-  settings, spread the week's posts across different slots (comparable topics), and tag each post
+  while the brief's Hours table has fewer than 3 posts in each time range of the settings' slots, spread the week's posts across different slots (comparable topics), and tag each post
   `hora-HHMM`. Once every slot has ≥ 3, put the winner first in the settings slots
   (`linkedin_settings` / settings.json) and add a `works` lesson with the medians. Same idea for
   weekdays: prefer the settings' day order, which the lessons keep up to date.
@@ -44,9 +41,8 @@ Read, in this order, and obey them:
   1. Read the design kit: `/tmp/plugin/plugins/linkedin-autopilot/assets/design/base.css` (fonts: Anton for
      headlines, Marker for hand notes, Inter for text, Mono for code; classes `.bg .grid .wrap .note .note2`,
      `h1 > .a` (small line) `.b` (huge gradient word) `.c` (hand-lettered ribbon), `.sub .hero .cards .card
-     .wide .ic .num .t .d .cmd .vs .side .tag .callout .bottom .q .sticker .author`). Look at the user's
-     past designs in `data/designs/` and the examples in `data/brand/style-*` for the level of quality —
-     examples, never templates.
+     .wide .ic .num .t .d .cmd .vs .side .tag .callout .bottom .q .sticker .author`). For the level of
+     quality open ONE recent design in `data/designs/` (not all of them) — an example, never a template.
   2. Write `data/designs/<yyyy-mm-dd>-<slug>.html`: a `<body>` fragment that uses the kit, plus your own
      `<style>` for this post. Make it an ORIGINAL composition every week: change the hero (an inline SVG
      diagram, a terminal window, a chart, a before/after, a flow, big numbers…), the layout (grid, list,
@@ -56,9 +52,10 @@ Read, in this order, and obey them:
      (`.author`, name and role from profile.md). Icons are inline SVG (24×24 stroke paths): never emoji.
      Big, readable text (≥ 20 px) and fill the canvas.
   3. Render it and LOOK at it: `cli.js render-html data/designs/<name>.html --out data/media/<name>.png`.
-     Fix every warning it prints (overflow, emoji, empty space), then open the PNG and check it like a
-     designer: nothing overlapping or cut, spacing even, the headline readable at thumbnail size. Repeat
-     until it is clean.
+     Fix every warning it prints (overflow, emoji, empty space) — the warnings are text and cheap, so
+     clear them all before looking. Then open the PNG once and check it like a designer: nothing
+     overlapping or cut, spacing even, the headline readable at thumbnail size. Fix and look again at
+     most once more (each look at a picture costs tokens).
   4. In the post: `"images": ["media/<name>.png"]`, `"alt_texts": ["Infografía: …all its text…"]`,
      tag `formato-imagen`.
   If you cannot render here (no Chrome), give the post `"render": { "kind": "html", "file":
@@ -73,7 +70,7 @@ Read, in this order, and obey them:
   publish one cheat-sheet as a `carousel` (tag `formato-carrusel`) and one as a single image — HTML design — (tag
   `formato-imagen`), on comparable topics and on the same weekday/time across weeks. When both tags
   have at least `min_posts_each` posts older than 7 days, compare median impressions in `cli.js report`
-  (by tag), write the winner and the numbers to `data/experiment.json` (`"status": "done"`) and add a
+  (by_tag only), write the winner and the numbers to `data/experiment.json` (`"status": "done"`) and add a
   `works` lesson with that evidence; from then on use the winner for cheat-sheets.
 - Each post: hook < 140 chars, short lines, plain text (no markdown `**`), ≤3 hashtags, a specific
   closing question. The post must stand on its own: no `first_comment` and no `follow_up_comment` —

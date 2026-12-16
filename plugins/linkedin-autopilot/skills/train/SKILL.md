@@ -15,7 +15,7 @@ Goal: after this, `linkedin_learn list` + `voice-samples.md` + the history are e
 2. Get the material:
    - Pasted text or a file (a chat export, notes, posts) → read it all.
    - A link to a shared chat (ChatGPT, Gemini…) → those pages usually load only in a browser. If you can't read it, ask the user to open it, select all, copy and paste it here (or save it as a .txt/.md file and give you the path). Never guess its content.
-   - LinkedIn's analytics export (`.xlsx` from profile → Analytics → Content → Export, Spanish or English) → `linkedin_import_analytics`: real impressions for every post plus totals and audience. Then run `linkedin_performance_report` and turn what it proves into lessons.
+   - LinkedIn's analytics export (`.xlsx` from profile → Analytics → Content → Export, Spanish or English) → `linkedin_import_analytics`: real impressions for every post plus totals and audience. Then read `linkedin_insights` and turn what it proves into lessons.
    - Screenshots of LinkedIn analytics → read the numbers off them.
    - A training pack (.json with `lessons` / `past_posts` / `profile_md`) → `linkedin_import_training`, then show the summary and the lessons and skip to step 6.
    - Lots of old posts → also offer the LinkedIn data export (`linkedin_import_archive`, see the setup skill): it has each post's text and exact time, and is joined to the analytics numbers by day, so topics and best hours show up in INSIGHTS.md.
@@ -32,7 +32,7 @@ Goal: after this, `linkedin_learn list` + `voice-samples.md` + the history are e
    With fewer than ~5 posts with numbers, mark numeric lessons as tentative in the text ("tentative: …"). Don't turn the other assistant's generic advice into lessons unless the user's results or words confirm it.
    Never store secrets, private client data or anything the user asks to keep out.
 5. If `~/.linkedin-autopilot/profile.md` is missing or thin, fill in pillars, audience, goal and tone from what you learned (show the user the changes).
-6. Run `linkedin_performance_report` if there are ≥3 posts with numbers.
+6. Run `linkedin_insights` if there are ≥3 posts with numbers.
 7. Report in the user's language, in ≤10 bullets: posts saved (with/without numbers), the lessons saved by kind, what is still unknown and what would teach it more (e.g. "send me the impressions of these 4 posts"). Offer `/linkedin-autopilot:linkedin` to try a post that applies the lessons.
 
 Keep training continuous: whenever the user later says something like "that worked" / "never do that again", save it with `linkedin_learn` right away.

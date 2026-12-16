@@ -364,7 +364,7 @@ function makeInfographic(spec, opts = {}) {
  * spec: { image, title, subtitle?, kicker?, footer? }
  */
 function makePoster(spec, opts = {}) {
-  if (!spec.image) throw new Error('A poster needs an image (generate one with generate-image / linkedin_generate_image).');
+  if (!spec.image) throw new Error('A poster needs an image (generate one with the CLI generate-image).');
   if (!spec.title) throw new Error('A poster needs a title.');
   const t = typeof opts.theme === 'object' && opts.theme ? { ...THEMES.dark, ...opts.theme } : THEMES[opts.theme || 'dark'];
   if (!t) throw new Error(`Unknown theme ${opts.theme}.`);

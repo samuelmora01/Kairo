@@ -402,7 +402,8 @@ test('MCP server speaks JSON-RPC over stdio', async () => {
   const byId = Object.fromEntries(out.map((m) => [m.id, m]));
   assert.strictEqual(byId[1].result.serverInfo.name, 'linkedin-autopilot');
   const names = byId[2].result.tools.map((t) => t.name);
-  for (const n of ['linkedin_setup', 'linkedin_setup_status', 'linkedin_make_ai_design', 'linkedin_generate_image', 'linkedin_make_poster', 'linkedin_import_analytics', 'linkedin_make_infographic', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_suggest_slots', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
+  for (const n of ['linkedin_setup', 'linkedin_import_analytics', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_settings', 'linkedin_insights', 'linkedin_fetch_metrics', 'linkedin_render_design', 'linkedin_job_application', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
+  assert.ok(JSON.stringify(byId[2].result.tools).length < 20000, 'tool list stays small: it is loaded in every session');
   assert.ok(byId[2].result.tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
   assert.match(byId[3].result.content[0].text, /"score"/);
   assert.match(byId[4].result.content[0].text, /urn:li:share:/);
@@ -582,6 +583,23 @@ test('automatic statistics: the analytics API fills impressions daily within the
   assert.strictEqual(skipped.enabled, false);
   assert.strictEqual(calls.length, n, 'no calls while the permission is missing (retries weekly)');
   mode.analytics403 = false;
+});
+
+test('brief: one short text for the writer instead of the whole data folder', () => {
+  reset();
+  fs.writeFileSync(store.file('profile.md'), '# Perfil\nIdioma: español\nPilares: QA, Git\n');
+  fs.writeFileSync(store.file('voice-samples.md'), '# Voice\n\n## A\n\n' + 'muestra larga '.repeat(200) + '\n\n## B\n\notra\n\n## C\n\ntercera\n\n## D\n\ncuarta\n');
+  store.addLesson({ kind: 'avoid', text: 'Nada de teoría sin ejemplos', evidence: 'x' });
+  store.addPastPost({ text: 'Comandos de Git que uso cada día en el trabajo', published_at: new Date(Date.now() - 5 * 86400000).toISOString(), tags: ['git'], metrics: { impressions: 900 } });
+  store.addPastPost({ text: 'Un post muy viejo que ya no cuenta para repetir', published_at: '2020-01-01T10:00:00Z', metrics: { impressions: 10 } });
+  const b = require('../lib/brief').buildBrief({ slots: 2 });
+  assert.match(b, /Pilares: QA, Git/);
+  assert.match(b, /\[avoid\] Nada de teoría/);
+  assert.match(b, /Comandos de Git.*\[git\] — 900 impr\./);
+  assert.ok(!b.includes('Un post muy viejo'), 'only the last 90 days');
+  assert.ok(!b.includes('## D'), 'three voice samples');
+  assert.ok(b.length < 6000, 'short');
+  assert.match(b, /## Next 2 free slots\n- /);
 });
 
 test('infographic: one page PDF with cards, rejects empty specs', () => {

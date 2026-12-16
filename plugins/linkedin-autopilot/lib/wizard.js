@@ -166,7 +166,7 @@ function startWizard({ port = 8766, open = true, minutes = 30 } = {}) {
       state.timer = setTimeout(stopWizard, minutes * 60000);
       if (state.timer.unref) state.timer.unref();
       if (open) require('./auth').openBrowser(state.url);
-      resolve({ url: state.url, next: 'The user follows the page (create app → 2 products → paste token → profile). Then call linkedin_status / linkedin_setup_status.' });
+      resolve({ url: state.url, next: 'The user follows the page (create app → 2 products → paste token → profile). Then call linkedin_status.' });
     });
   });
 }

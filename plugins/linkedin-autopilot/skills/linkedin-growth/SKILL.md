@@ -50,7 +50,7 @@ Before anything else, call `linkedin_learn` (list): those are lessons from THIS 
 - Design like a designer, not a template: an original composition each post (inline SVG diagram, terminal window, chart, before/after, flow, big numbers…), a strong contrast between one huge word and small text, hand-written notes for personality, generous but even spacing, everything readable on a phone. Inline SVG icons, never emoji.
 - Always render, open the PNG and fix what looks off (overflow, crowding, empty areas) before scheduling it.
 - Keep a recognisable look (same palette family and fonts every week) so people know it is you before reading. Save every design in `designs/` so the next ones can build on it.
-- Optional: with an image-AI key (Gemini or the free Cloudflare Workers AI) you can also add AI art (`linkedin_generate_image`, `image_prompt`) or full AI designs (`linkedin_make_ai_design`). Never required.
+- Optional: with an image-AI key (Gemini or the free Cloudflare Workers AI) you can also add AI art (CLI `generate-image`, `image_prompt`) or full AI designs (CLI `design`). Never required.
 
 ## Carousels that get swiped (use `linkedin_make_carousel`)
 - 6-12 slides. Slide 1 = the hook as a promise ("7 errores que…", "El sistema que uso para…") + a short subtitle. Slides 2..n-1 = one idea each: short title (≤ 8 words) + ≤ 25 words or 2-4 bullets. Last slide (kind `cta`) = the takeaway + a question, or "Guárdalo".
@@ -59,7 +59,7 @@ Before anything else, call `linkedin_learn` (list): those are lessons from THIS 
 
 ## Cadence & timing
 - **3-5 posts per week**, at most 1 per day, consistently. Consistency beats bursts.
-- Always take times from `linkedin_suggest_slots`: it uses the user's timezone, keeps posts ≥18 h apart and learns from their own results. Defaults: Tue-Thu 08:00 / 12:15 / 17:30, Mon/Fri second. Change them with `linkedin_settings`.
+- Always take times from `linkedin_settings` with `next`: it uses the user's timezone, keeps posts ≥18 h apart and learns from their own results. Defaults: Tue-Thu 08:00 / 12:15 / 17:30, Mon/Fri second. Change them with `linkedin_settings`.
 - Weekly mix (4 posts): 1 story/lesson, 1 how-to/framework (carousel if possible), 1 opinion/contrarian, 1 proof (result, case, behind the scenes).
 
 ## The first 60 minutes (tell the user, every time)
@@ -74,4 +74,4 @@ Headline = who you help + how + proof. Banner with the same promise. Featured se
 Run `linkedin_check_post` and rewrite until **score ≥ 85** and no near-duplicate. Then verify: hook < 140 chars and specific · one idea · short lines · concrete details/numbers · no link in body · ≤3 hashtags · specific closing question · sounds like a human (the user), not a brochure.
 
 ## Learning loop
-After 48-72 h ask the user for impressions, reactions, comments, reposts (and saves if visible) and store them with `linkedin_log_metrics`. Every week, run `linkedin_performance_report` and double down on the formats, hooks, days and pillars with the highest *median* impressions. With fewer than ~10 posts, treat differences as noise. Turn every clear result or user feedback into a lesson with `linkedin_learn`, so the next session knows it.
+Numbers arrive by themselves (API or the monthly Excel); only if neither exists, ask the user after 48-72 h and store them with `linkedin_log_metrics`. Every week read `linkedin_insights` and double down on the formats, hooks, days and pillars with the highest *median* impressions. With fewer than ~10 posts, treat differences as noise. Turn every clear result or user feedback into a lesson with `linkedin_learn`, so the next session knows it.
