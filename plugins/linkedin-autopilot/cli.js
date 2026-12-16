@@ -39,7 +39,7 @@ Usage:
   linkedin-autopilot poster spec.json [--out img]   AI picture + exact headline on it ({ image_prompt, title, subtitle, kicker, footer })
   linkedin-autopilot render-html design.html [--out x.png] [--scale 2] [--style clean-pro|warm|elegant|photo|neon-tech]   Draw an HTML design (design kit + style + fonts) to a 1080×1620 PNG with Chrome. Free, no key
   linkedin-autopilot profile [set --role "…" --city … --country … --work-mode remote|onsite|hybrid --goal brand|job|clients]   Professional profile + what is derived from it
-  linkedin-autopilot jobs | jobs-config --cv <file> --name "Ana Pérez" [--daily-limit 5] [--hours 08:00-18:00]
+  linkedin-autopilot jobs | jobs-config --cv <file> --name "Ana Pérez" [--daily-limit 5] [--hours 08:00-18:00] [--mode email_and_list|email_only]
   linkedin-autopilot jobs-search [--keywords "a,b"] [--location "Cali, Colombia"] [--mode remote|onsite|hybrid|any] [--days 7]   LinkedIn Jobs (public listings, from the profile)
   linkedin-autopilot jobs-read <id|url>    Read one LinkedIn offer (description, criteria, published emails) — required before applying
   linkedin-autopilot jobs-add <applications.json> | jobs-send [--dry] | jobs-done <id> [--status applied|interview|rejected]
@@ -58,6 +58,8 @@ Usage:
   linkedin-autopilot voice [refresh]       Voice mode (auto/samples/archive) and what it learns from
   linkedin-autopilot renew                 One-step page to paste a new LinkedIn token (updates the GitHub secret too)
   linkedin-autopilot check [--email]       All-green check: token, queue (dry run), pictures, LinkedIn Jobs reachable, email
+  linkedin-autopilot notify [--force] [--dry]   Only-when-needed alerts and the optional weekly email (your SMTP)
+  linkedin-autopilot profile-suggest       Headline, About and banner text for your trade (data/PERFIL-SUGERIDO.md, once)
   linkedin-autopilot cloud-secrets --repo owner/name   Store your token (and SMTP keys) as GitHub secrets with gh
   linkedin-autopilot doctor [--fix]        Health check; --fix repairs what it can
   linkedin-autopilot report                Performance report from logged metrics
@@ -150,6 +152,10 @@ async function main() {
       if (!r.all_green) process.exitCode = 1;
       return;
     }
+    case 'notify':
+      return print(await require('./lib/notify').notify({ force: !!args.force, dry: !!args.dry }));
+    case 'profile-suggest':
+      return print({ ...require('./lib/profession').ensureProfileSuggestion(), suggestion: require('./lib/profession').suggestLinkedInProfile() });
     case 'cloud-secrets':
       return print(require('./lib/cloud').pushSecrets(args.repo || args._[1]));
     case 'voice': {
@@ -253,6 +259,7 @@ async function main() {
       if (args.name) patch.name = args.name;
       if (args['daily-limit']) patch.daily_limit = Number(args['daily-limit']);
       if (args.hours) patch.hours = String(args.hours).split('-');
+      if (args.mode) patch.mode = args.mode === 'email_only' ? 'email_only' : 'email_and_list';
       return print(require('./lib/jobs').saveConfig(patch));
     }
     case 'jobs-search': {

@@ -25,7 +25,7 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
       const [slot] = planner.suggestSlots(1, { from: now });
       const when = slot ? slot.publish_at : new Date(now.getTime() + 86400000).toISOString();
       store.updateQueueItem(item.id, { status: 'scheduled', publish_at: new Date(when).toISOString(), note: `Moved: was ${Math.round(lateH)} h late (computer off?).` });
-      system.addAlert(`Post ${item.id} was ${Math.round(lateH)} h late and was moved to ${when}.`);
+      system.addAlert(`Post ${item.id} was ${Math.round(lateH)} h late and was moved to ${when}.`, { level: 'info' });
       results.push({ id: item.id, ok: false, rescheduled_to: when });
     }
   }
@@ -34,20 +34,23 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
   const tok = store.tokenStatus();
   if (!tok.ok) {
     const waiting = store.loadQueue().filter((x) => x.status === 'scheduled' && new Date(x.publish_at) <= now);
-    if (waiting.length) system.addAlert(`${waiting.length} post(s) due but not published: ${tok.message}`);
+    if (waiting.length) system.addAlert(`${waiting.length} post(s) waiting, none lost: ${tok.message} ${renewHint()}`, { level: 'action', key: 'token-invalid' });
     return { checked_at: now.toISOString(), published: 0, blocked: tok.message, results, follow_up_comments: [] };
   }
 
-  // At most `max` posts per run: never dump a backlog on the feed at once.
-  const due = store.loadQueue().filter((x) => x.status === 'scheduled' && new Date(x.publish_at) <= now).slice(0, max);
+  // At most `max` posts published per run (never dump a backlog on the feed), but one post that
+  // fails does not block the others: it is retried later with backoff, or marked failed and skipped.
+  const due = store.loadQueue().filter((x) => x.status === 'scheduled' && new Date(x.publish_at) <= now);
+  let published = 0;
   for (let item of due) {
+    if (published >= max) break;
     // A post whose picture is still to be generated: render it now, never publish it without it.
     if (item.render && !item.render.done) {
       await require('./imagegen').renderPending();
       item = store.loadQueue().find((x) => x.id === item.id);
       if (!item.render.done) {
         store.updateQueueItem(item.id, { status: 'failed', last_error: `Image not rendered: ${item.render.last_error || 'unknown error'}` });
-        system.addAlert(`Post ${item.id} NOT published: its image could not be generated (${item.render.last_error}).`);
+        system.addAlert(`Post ${item.id} NOT published: its image could not be generated (${item.render.last_error}).`, { level: 'action', key: `render-${item.id}` });
         results.push({ id: item.id, ok: false, error: 'image not rendered' });
         continue;
       }
@@ -62,19 +65,23 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
       const firstRetry = r.first_comment_error && item.first_comment ? { text: item.first_comment, due_at: new Date().toISOString(), status: 'pending', last_error: r.first_comment_error } : undefined;
       store.recordPublished({ local_id: item.id, post_urn: r.post_urn, url: r.url, text: item.text, format: formatOf(item), tags: item.tags || [], hook: firstLine(item.text), scheduled_for: item.publish_at, ...(followUp ? { follow_up: followUp } : {}), ...(firstRetry ? { first_comment_retry: firstRetry } : {}) });
       results.push({ id: item.id, ok: true, ...r });
+      published++;
     } catch (e) {
       const attempts = (item.attempts || 0) + 1;
       if (e.status === 401) {
         // Bad/expired token: the post itself is fine — keep it scheduled and stop this run.
         store.updateQueueItem(item.id, { status: 'scheduled', last_error: e.message });
-        system.addAlert(`Post ${item.id} not published: LinkedIn rejected the token (401). Renew it.`);
+        system.addAlert(`LinkedIn rejected the token (401): posts wait in the queue, none is lost. ${renewHint()}`, { level: 'action', key: 'token-invalid' });
         results.push({ id: item.id, ok: false, error: e.message, will_retry: true });
         break;
       }
-      const fatal = e.status === 403 || e.status === 422 || attempts >= 3 || !e.status;
-      store.updateQueueItem(item.id, { status: fatal ? 'failed' : 'scheduled', attempts, last_error: e.message });
-      if (fatal) system.addAlert(`Post ${item.id} FAILED: ${e.message}`);
-      results.push({ id: item.id, ok: false, error: e.message, will_retry: !fatal });
+      // Network errors, rate limits and 5xx are temporary: retry with backoff (15, 30, 60, 120 min).
+      const temporary = !e.status || e.status === 429 || e.status >= 500;
+      const fatal = !temporary || attempts >= 5;
+      const retryAt = new Date(now.getTime() + 15 * 60000 * 2 ** (attempts - 1)).toISOString();
+      store.updateQueueItem(item.id, fatal ? { status: 'failed', attempts, last_error: e.message } : { status: 'scheduled', attempts, last_error: e.message, publish_at: retryAt, publish_even_if_late: true });
+      if (fatal) system.addAlert(`Post ${item.id} FAILED after ${attempts} attempt(s): ${e.message}. The rest of the queue goes on.`, { level: 'action', key: `failed-${item.id}` });
+      results.push({ id: item.id, ok: false, error: e.message, will_retry: !fatal, ...(fatal ? {} : { retry_at: retryAt }) });
     }
   }
 
@@ -98,7 +105,7 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
       } catch (e) {
         c.attempts = (c.attempts || 0) + 1;
         const max = key === 'follow_up' ? 3 : 6;
-        if (c.attempts >= max) { c.status = 'failed'; system.addAlert(`${key === 'follow_up' ? 'Follow-up' : 'First'} comment on ${h.post_urn} failed — post it by hand: ${c.text} (${e.message})`); }
+        if (c.attempts >= max) { c.status = 'failed'; system.addAlert(`${key === 'follow_up' ? 'Follow-up' : 'First'} comment on ${h.post_urn} failed — post it by hand: ${c.text} (${e.message})`, { level: 'info' }); }
         c.last_error = e.message;
         followUps.push({ post: h.post_urn, kind: key, ok: false, error: e.message });
       }
@@ -109,9 +116,15 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
   const st = store.tokenStatus();
   if (st.days_left !== undefined && st.days_left <= 7 && store.loadQueue().some((x) => x.status === 'scheduled')) {
     const already = store.readJson('alerts.json', []).some((a) => a.message.startsWith('Token') && Date.now() - new Date(a.at) < 86400000);
-    if (!already) system.addAlert(`Token expires in ${st.days_left} days: reconnect with /linkedin-autopilot:linkedin.`);
+    if (!already) system.addAlert(`Token expires in ${st.days_left} days. ${renewHint()}`, { level: 'action', key: 'token-expiring' });
   }
   return { checked_at: now.toISOString(), published: results.filter((r) => r.ok).length, results, follow_up_comments: followUps };
+}
+
+/** How to renew in one step, with direct links (no central server). */
+function renewHint() {
+  const repo = process.env.GITHUB_REPOSITORY || planner.settings().cloud_repo;
+  return `Renew in 1 step: https://www.linkedin.com/developers/tools/oauth/token-generator (your app, scopes openid profile email w_member_social)${repo ? `, then paste it at https://github.com/${repo}/settings/secrets/actions/LINKEDIN_ACCESS_TOKEN` : ''} — or run \`linkedin-autopilot renew\` / /linkedin-autopilot:start.`;
 }
 
 // Queue files can live in a git repo: media paths relative to the data folder.
@@ -135,4 +148,4 @@ function firstLine(text) {
   return String(text || '').split('\n').find((l) => l.trim()) || '';
 }
 
-module.exports = { publishDue, formatOf, firstLine, withMediaPaths };
+module.exports = { publishDue, formatOf, firstLine, withMediaPaths, renewHint };

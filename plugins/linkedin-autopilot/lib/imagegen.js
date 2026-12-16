@@ -244,7 +244,7 @@ async function renderPending({ dry = false, now = new Date() } = {}) {
     } catch (e) {
       store.updateQueueItem(item.id, { render: { ...r, last_error: e.message } });
       if (e.code === 'NO_KEY') { results.push({ id: item.id, ok: false, waiting_for_key: true, error: e.message }); continue; }
-      require('./system').addAlert(`Post ${item.id}: image not rendered — ${e.message}`);
+      require('./system').addAlert(`Post ${item.id}: image not rendered — ${e.message}`, { level: 'info' });
       results.push({ id: item.id, ok: false, error: e.message });
     }
   }

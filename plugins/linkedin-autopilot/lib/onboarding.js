@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 
-const DEFAULTS = { approval: 'review', posts_per_week: 2, voice: 'auto' };
+const DEFAULTS = { approval: 'autopilot in the cloud, review on this computer (a choice in profile.md is kept)', posts_per_week: 2, voice: 'auto', weekly_email: 'on when SMTP is set (informative only)', jobs_mode: 'email_and_list' };
 
 function slug(s) {
   return String(s || 'post').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'post';

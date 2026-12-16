@@ -22,6 +22,9 @@ Never put passwords or tokens in files.
   ≤ 1,500 characters with roles, dates, skills, tools, education, languages, links — facts only, nothing
   added. Later runs read the summary, never the PDF again (it costs many tokens).
 - If something failed (`data/alerts.json`, applications with status `failed`), say so in the summary.
+- Mode (`cli.js jobs` → `config.mode`): `email_and_list` (default) — queue the email ones (sent by the
+  workflow) and the LinkedIn ones (listed in the weekly email with their link, optional for the user);
+  `email_only` — keep only offers whose text publishes an application email. Never ask the user.
 
 ## 3. Search, read, write, queue
 Follow the plugin's skill `/tmp/plugin/plugins/linkedin-autopilot/skills/job-hunt/SKILL.md`, steps 1-2:

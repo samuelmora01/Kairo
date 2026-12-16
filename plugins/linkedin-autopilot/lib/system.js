@@ -88,10 +88,25 @@ function schedulerInstalled() {
 }
 
 // ---- alerts (surfaced by linkedin_status) ------------------------------
-function addAlert(message) {
+/**
+ * level "info": shown in linkedin_status and the weekly email only. level "action": the user must
+ * do something (renew the token, a post failed after retries…) — also queued in outbox.json and
+ * emailed by `notify` when SMTP is set, once per `key` per day. The plugin never pings for anything else.
+ */
+function addAlert(message, { level = 'info', key } = {}) {
+  const at = new Date().toISOString();
   const a = store.readJson('alerts.json', []);
-  a.push({ at: new Date().toISOString(), message });
+  a.push({ at, message, level });
   store.writeJson('alerts.json', a.slice(-20));
+  if (level === 'action') {
+    const k = key || message.slice(0, 60);
+    const out = store.readJson('outbox.json', []);
+    const sent = store.readJson('notified.json', {});
+    if (!out.some((x) => x.key === k) && !(sent[k] && Date.now() - new Date(sent[k]).getTime() < 86400000)) {
+      out.push({ at, key: k, message });
+      store.writeJson('outbox.json', out.slice(-20));
+    }
+  }
 }
 
 function takeAlerts() {

@@ -1325,3 +1325,133 @@ test('doctor --fix repairs what it can; cloud check is all green or says exactly
   } finally { w.stopWizard(); }
   fs.rmSync(path.join(home, 'profile.md'), { force: true });
 });
+
+// ---------- zero maintenance: self-healing queue, notify only when needed, weekly email, defaults ----------
+test('self-healing: a failing post does not block the queue; temporary errors retry with backoff; only "action" alerts reach the outbox', async () => {
+  reset();
+  store.writeJson('outbox.json', []);
+  store.writeJson('notified.json', {});
+  const li = require('../lib/linkedin');
+  const orig = li.createPost;
+  const now = new Date();
+  const a = store.addToQueue({ text: 'Post A que falla por la red y se reintenta solo', publish_at: new Date(now - 60000).toISOString() });
+  const b = store.addToQueue({ text: 'Post B que sale aunque A falle', publish_at: new Date(now - 30000).toISOString() });
+  let calls = 0;
+  li.createPost = async (item) => { calls++; if (item.text.startsWith('Post A')) { const e = new Error('LinkedIn 503'); e.status = 503; throw e; } return orig(item); };
+  try {
+    const r = await publishDue({ now });
+    assert.strictEqual(r.published, 1, JSON.stringify(r));
+    const qa = store.loadQueue().find((x) => x.id === a.id);
+    assert.strictEqual(qa.status, 'scheduled', 'temporary error: still queued');
+    assert.ok(new Date(qa.publish_at) > now, 'retried later (backoff)');
+    assert.strictEqual(store.loadQueue().find((x) => x.id === b.id).status, 'published', 'the rest of the queue goes on');
+    assert.strictEqual(store.readJson('outbox.json', []).length, 0, 'nothing to bother the user with yet');
+    // A permanent error: marked failed, an "action" alert, and nothing else stops.
+    store.updateQueueItem(a.id, { publish_at: new Date(now - 1000).toISOString() });
+    li.createPost = async () => { const e = new Error('LinkedIn 422 bad request'); e.status = 422; throw e; };
+    await publishDue({ now });
+    assert.strictEqual(store.loadQueue().find((x) => x.id === a.id).status, 'failed');
+    const box = store.readJson('outbox.json', []);
+    assert.strictEqual(box.length, 1);
+    assert.match(box[0].message, /FAILED/);
+    // A late post moved to the next slot is information, not a reason to email.
+    require('../lib/system').addAlert('Post x was 9 h late and was moved', { level: 'info' });
+    assert.strictEqual(store.readJson('outbox.json', []).length, 1);
+    assert.ok(calls >= 1);
+  } finally { li.createPost = orig; reset(); }
+});
+
+test('notify: alerts by the user\'s own SMTP once per kind, weekly informative email, profile suggested once; defaults for the cloud', async () => {
+  reset();
+  const net = require('node:net');
+  const notify = require('../lib/notify');
+  const prof = require('../lib/profession');
+  const got = [];
+  const smtp = net.createServer((s) => {
+    let data = ''; let inData = false;
+    s.write('220 fake\r\n');
+    s.on('data', (d) => {
+      const txt = d.toString('utf8');
+      if (inData) { data += txt; if (data.endsWith('\r\n.\r\n')) { got.push(data); inData = false; s.write('250 ok\r\n'); } return; }
+      for (const line of txt.split('\r\n').filter(Boolean)) {
+        if (/^EHLO/.test(line)) s.write('250-fake\r\n250 AUTH PLAIN\r\n');
+        else if (/^AUTH/.test(line)) s.write('235 ok\r\n');
+        else if (/^(MAIL|RCPT)/.test(line)) s.write('250 ok\r\n');
+        else if (line === 'DATA') { inData = true; data = ''; s.write('354 go\r\n'); }
+        else if (line === 'QUIT') { s.write('221 bye\r\n'); s.end(); }
+      }
+    });
+  });
+  await new Promise((r) => smtp.listen(0, '127.0.0.1', r));
+  const env = { SMTP_USER: 'ana@example.com', SMTP_PASSWORD: 'abcdefghijklmnop', SMTP_HOST: '127.0.0.1', SMTP_PORT: String(smtp.address().port), SMTP_SECURE: 'false', SMTP_STARTTLS: '0' };
+  const decode = (m) => { const b = m.split('\r\n\r\n').slice(1).join('').replace(/\r\n\.\r\n$/, '').replace(/\s/g, ''); try { return Buffer.from(b, 'base64').toString('utf8'); } catch { return m; } };
+  try {
+    store.writeJson('outbox.json', []); store.writeJson('notified.json', {}); store.writeJson('digest.json', {});
+    fs.rmSync(path.join(home, 'PERFIL-SUGERIDO.md'), { force: true });
+    planner.saveSettings({ timezone: 'America/Bogota', weekly_email: true });
+    prof.saveProfile({ role: 'Auxiliar de aseo', city: 'Cali', country: 'Colombia', goal: 'job', language: 'es' });
+    assert.ok(prof.ensureProfileSuggestion().created);
+    assert.strictEqual(prof.ensureProfileSuggestion().created, false, 'only once');
+    const sug = fs.readFileSync(path.join(home, 'PERFIL-SUGERIDO.md'), 'utf8');
+    assert.match(sug, /Titular/); assert.match(sug, /Auxiliar de aseo/); assert.match(sug, /Abierta\/o a nuevas oportunidades/);
+
+    // Without SMTP nothing is sent, nothing breaks.
+    require('../lib/system').addAlert('Token expires in 5 days.', { level: 'action', key: 'token-expiring' });
+    const quiet = await notify.notify({ now: new Date('2026-12-14T15:00:00Z') });
+    assert.strictEqual(quiet.alerts_waiting, 1);
+    Object.assign(process.env, env);
+    store.recordPublished({ text: 'Cinco trucos de limpieza que uso cada día en hoteles, con tiempos reales.', format: 'image', tags: [], url: 'https://www.linkedin.com/feed/update/urn:li:share:1', published_at: new Date('2026-12-12T15:00:00Z').toISOString() });
+    store.addToQueue({ text: 'Qué productos nunca mezclar: la lista que tengo pegada en el carro', publish_at: '2026-12-16T13:00:00Z' });
+    // Monday 10:00 in Bogotá: the alert and the weekly email go out.
+    const mon = new Date('2026-12-14T15:00:00Z');
+    const r = await notify.notify({ now: mon });
+    assert.strictEqual(r.alerts, 1);
+    assert.strictEqual(r.weekly, true, JSON.stringify(r));
+    assert.strictEqual(got.length, 2);
+    const alertMail = decode(got[0]);
+    assert.match(alertMail, /necesita algo de ti/);
+    const weekly = decode(got[1]);
+    assert.match(weekly, /No tienes que hacer nada/);
+    assert.match(weekly, /PUBLICADO ESTA SEMANA \(1\)/);
+    assert.match(weekly, /productos nunca mezclar/);
+    assert.match(weekly, /TU PERFIL/, 'profile suggestion travels in the first weekly email');
+    // Same alert again the same day: not emailed twice. Weekly email: not twice in a week, profile not again.
+    require('../lib/system').addAlert('Token expires in 5 days.', { level: 'action', key: 'token-expiring' });
+    assert.strictEqual(store.readJson('outbox.json', []).length, 0);
+    const again = await notify.notify({ now: new Date('2026-12-14T20:00:00Z') });
+    assert.strictEqual(again.weekly, false);
+    assert.doesNotMatch(notify.buildDigest({ now: new Date('2026-12-21T15:00:00Z') }).text, /TU PERFIL/);
+    planner.saveSettings({ weekly_email: false });
+    assert.strictEqual(notify.digestDue(new Date('2026-12-21T15:00:00Z')).due, false, 'can be turned off');
+    planner.saveSettings({ weekly_email: true });
+  } finally {
+    for (const k of Object.keys(env)) delete process.env[k];
+    smtp.close();
+    reset();
+  }
+
+  // Cloud defaults: autopilot unless the user chose; the ideas inbox; jobs mode.
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), 'lap-repo-'));
+  fs.writeFileSync(path.join(home, 'profile.md'), prof.profileMarkdown({ role: 'Contador', language: 'es' }));
+  require('../lib/cloud').initCloud({ dir: repo, dataRepo: 'ana/datos' });
+  assert.match(fs.readFileSync(path.join(repo, 'data', 'profile.md'), 'utf8'), /approval: autopilot/);
+  assert.ok(fs.existsSync(path.join(repo, 'data', 'inbox', 'ideas', 'README.md')));
+  const repo2 = fs.mkdtempSync(path.join(os.tmpdir(), 'lap-repo-'));
+  fs.writeFileSync(path.join(home, 'profile.md'), prof.profileMarkdown({ role: 'Contador', language: 'es', approval: 'review' }));
+  require('../lib/cloud').initCloud({ dir: repo2, dataRepo: 'ana/datos' });
+  const p2 = fs.readFileSync(path.join(repo2, 'data', 'profile.md'), 'utf8');
+  assert.match(p2, /approval: review/); assert.doesNotMatch(p2, /autopilot/, 'an existing choice is kept');
+  fs.mkdirSync(path.join(home, 'inbox', 'ideas'), { recursive: true });
+  fs.writeFileSync(path.join(home, 'inbox', 'ideas', 'idea.txt'), 'La declaración de renta vence en agosto: post con las fechas por último dígito.');
+  assert.match(require('../lib/brief').buildBrief(), /declaración de renta/);
+  fs.rmSync(path.join(home, 'inbox', 'ideas'), { recursive: true, force: true });
+  fs.rmSync(path.join(home, 'profile.md'), { force: true });
+  const jobs = require('../lib/jobs');
+  const prevMode = jobs.config().mode;
+  assert.strictEqual(prevMode, 'email_and_list');
+  jobs.saveConfig({ mode: 'email_only' });
+  const lj = require('../lib/linkedinjobs');
+  lj.saveOffer({ id: '4200000001', company: 'Omega', url: lj.jobUrl('4200000001'), description: 'x', emails: [] });
+  assert.throws(() => jobs.addApplication({ company: 'Omega', role: 'Contador', url: lj.jobUrl('4200000001'), subject: 'Postulación Contador — Ana Pérez', body: 'x'.repeat(400) }), /email_only/);
+  jobs.saveConfig({ mode: 'email_and_list' });
+});

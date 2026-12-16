@@ -57,7 +57,7 @@ function saveProfile(p) {
   }
   fields.language = fields.language || 'es';
   fields.per_week = perWeek;
-  fields.approval = p.approval === 'autopilot' ? 'autopilot' : 'review';
+  if (['autopilot', 'review', 'veto'].includes(p.approval)) fields.approval = p.approval; // empty = default for the mode (cloud: autopilot)
   const md = prof.profileMarkdown(fields);
   require('fs').writeFileSync(store.file('profile.md'), md);
   const extra = {};
@@ -127,7 +127,7 @@ img.shot{display:block;max-width:100%;border-radius:10px;border:1px solid #26305
 <label data-t="audience"></label><input id="audience" data-ph="audienceph">
 <div class="row"><div><label data-t="lang"></label><select id="language"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select></div>
 <div><label data-t="perweek"></label><select id="per_week"><option>1</option><option selected>2</option><option>3</option><option>4</option><option>5</option></select></div></div>
-<div class="row"><div><label data-t="approval"></label><select id="approval"><option value="review" data-t="review"></option><option value="autopilot" data-t="auto"></option></select></div>
+<div class="row"><div><label data-t="approval"></label><select id="approval"><option value="" data-t="appdef"></option><option value="review" data-t="review"></option><option value="autopilot" data-t="auto"></option></select></div>
 <div><label data-t="tz"></label><input id="timezone"></div></div>
 <input type="hidden" id="name"><input type="hidden" id="job_keywords">
 </details>
@@ -163,7 +163,7 @@ p1:'Tu perfil profesional (1 minuto)',cv:'Sube tu hoja de vida o tu perfil de Li
 role:'¿Cuál es tu profesión u oficio?',roleph:EX.es.role,sector:'Sector',sectorph:EX.es.sector,level:'Nivel de experiencia',lv0:'(lo deducimos)',lv1:'Junior / sin experiencia',lv2:'Intermedio',lv3:'Senior',lv4:'Líder / gerente',lv5:'Independiente / dueño de negocio',
 city:'Ciudad',cityph:EX.es.city,country:'País',countryph:EX.es.country,goal:'Tu objetivo en LinkedIn',g1:'Marca personal (que me conozcan)',g2:'Conseguir empleo',g3:'Conseguir clientes',mode:'Modalidad de trabajo que buscas',m0:'Cualquiera',m1:'Presencial en mi ciudad',m2:'Remoto',m3:'Híbrido',
 more:'Más opciones (todo tiene un valor por defecto)',topics:'¿De qué vas a hablar? (vacío = lo elegimos según tu oficio)',topicsph:EX.es.topics,audience:'¿Quién quieres que te lea?',audienceph:EX.es.audience,
-lang:'Idioma de los posts',perweek:'Posts por semana',approval:'Antes de publicar',review:'Enséñamelos y yo apruebo',auto:'Publica solo (piloto automático)',tz:'Zona horaria (detectada)',save:'Guardar y empezar',
+lang:'Idioma de los posts',perweek:'Posts por semana',approval:'Antes de publicar',appdef:'Por defecto: en la nube publica solo; aquí te pregunto',review:'Enséñamelos y yo apruebo',auto:'Publica solo (piloto automático)',tz:'Zona horaria (detectada)',save:'Guardar y empezar',
 fin:'¡Listo!',finp:'Vuelve a Claude: ya puedes escribir posts y descargarlos para pegarlos en LinkedIn, sin conectar nada.',ex0:'te dice el siguiente paso',ex1:'una idea → post e imagen listos',ex2:'busca empleo en LinkedIn con cartas específicas',
 conn:'Conectar LinkedIn (opcional, 3 minutos)',connp:'Solo hace falta para que los posts se publiquen solos. Sin esto, descargas cada post y lo pegas tú.',
 rconn:'Pega un token nuevo',rconnp:'Genera el token y pégalo aquí. Si tienes el piloto en la nube, también actualizamos el secreto de GitHub.',
@@ -179,7 +179,7 @@ p1:'Your professional profile (1 minute)',cv:'Upload your CV or your LinkedIn pr
 role:'What is your profession or trade?',roleph:EX.en.role,sector:'Sector',sectorph:EX.en.sector,level:'Experience level',lv0:'(we work it out)',lv1:'Entry level',lv2:'Mid level',lv3:'Senior',lv4:'Lead / manager',lv5:'Self-employed / business owner',
 city:'City',cityph:EX.en.city,country:'Country',countryph:EX.en.country,goal:'Your goal on LinkedIn',g1:'Personal brand (get known)',g2:'Get a job',g3:'Get clients',mode:'Work mode you want',m0:'Any',m1:'On-site in my city',m2:'Remote',m3:'Hybrid',
 more:'More options (everything has a default)',topics:'What will you post about? (empty = picked from your trade)',topicsph:EX.en.topics,audience:'Who should read you?',audienceph:EX.en.audience,
-lang:'Post language',perweek:'Posts per week',approval:'Before publishing',review:'Show me, I approve',auto:'Publish on its own (autopilot)',tz:'Timezone (detected)',save:'Save and start',
+lang:'Post language',perweek:'Posts per week',approval:'Before publishing',appdef:'Default: publishes on its own in the cloud; asks you here',review:'Show me, I approve',auto:'Publish on its own (autopilot)',tz:'Timezone (detected)',save:'Save and start',
 fin:'Done!',finp:'Go back to Claude: you can already write posts and download them to paste into LinkedIn, no connection needed.',ex0:'tells you the next step',ex1:'an idea → post and picture ready',ex2:'job hunt on LinkedIn with tailored letters',
 conn:'Connect LinkedIn (optional, 3 minutes)',connp:'Only needed for posts to go out on their own. Without it you download each post and paste it yourself.',
 rconn:'Paste a new token',rconnp:'Generate the token and paste it here. With the cloud autopilot we also update the GitHub secret.',

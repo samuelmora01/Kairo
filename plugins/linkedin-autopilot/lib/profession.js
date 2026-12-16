@@ -361,7 +361,7 @@ function profileMarkdown(p = {}) {
     line('job_keywords', d.jobs.keywords.join(', ') || '-'),
     line('per_week', v(p.per_week)),
     line('timezone', v(p.timezone)),
-    `- approval: ${p.approval === 'autopilot' || p.approval === 'veto' ? p.approval : 'review'}`,
+    ...(['autopilot', 'veto', 'review'].includes(clean(p.approval)) ? [`- approval: ${clean(p.approval)}`] : []),
     line('voice', /pega|paste|sample|muestra/i.test(clean(p.voice)) ? 'samples' : /archiv|export|import/i.test(clean(p.voice)) ? 'archive' : 'auto'),
     '',
     `## ${t.derived}`,
@@ -460,6 +460,58 @@ function profileFromFile(file) {
   return { ...profileFromText(raw), chars: raw.length };
 }
 
+// ---- profile optimised once: headline, About and banner text for the trade -----------------
+const cap = (x) => { const s = clean(x); return s ? s[0].toUpperCase() + s.slice(1) : s; };
+
+/** Suggested headline (3 options), About and banner text from the profile. A draft to polish once. */
+function suggestLinkedInProfile(p = loadProfile()) {
+  const f = p.fields || {};
+  const d = p.derived || deriveProfile(f);
+  const es = d.language === 'es';
+  const role = cap(primaryTitle(f.role) || (es ? 'Profesional' : 'Professional'));
+  const place = [f.city, f.country].filter((x) => !isEmpty(x)).join(', ');
+  const pill = d.pillars.slice(0, 3);
+  const goalLine = {
+    job: es ? 'Abierta/o a nuevas oportunidades' : 'Open to new opportunities',
+    clients: es ? 'Proyectos y asesoría' : 'Projects and advice',
+    brand: es ? 'Comparto lo que aprendo en mi oficio' : 'Sharing what I learn in my trade',
+  }[d.goal];
+  const headlines = [
+    `${role} | ${cap(pill[0] || d.family_label)} | ${goalLine}`,
+    `${role}${place ? (es ? ` en ${place}` : ` in ${place}`) : ''} · ${cap(pill[1] || pill[0] || d.family_label)}`,
+    `${role} — ${pill.slice(0, 2).map(cap).join(' · ')}`,
+  ].map((h) => h.slice(0, 220));
+  const about = es
+    ? [`Soy ${role.toLowerCase()}${place ? ` en ${place}` : ''}. ${cap(d.tone)}: así trabajo y así escribo.`,
+      `Aquí comparto ${pill.join(', ')}. Todo con datos reales de mi trabajo: ${d.proof}.`,
+      d.goal === 'job' ? 'Busco mi siguiente reto. Si tu equipo necesita a alguien así, escríbeme.' : d.goal === 'clients' ? 'Si necesitas ayuda con esto, escríbeme y te cuento cómo trabajo.' : 'Si te sirve, sígueme y conversemos en los comentarios.']
+    : [`I am a ${role.toLowerCase()}${place ? ` in ${place}` : ''}. ${cap(d.tone)}: that is how I work and how I write.`,
+      `Here I share ${pill.join(', ')}, always with real facts from my work: ${d.proof}.`,
+      d.goal === 'job' ? 'I am looking for my next challenge. If your team needs someone like this, message me.' : d.goal === 'clients' ? 'If you need help with this, message me and I will tell you how I work.' : 'If it helps, follow me and let us talk in the comments.'];
+  const banner = es ? `${role} · ${cap(pill[0] || '')}${d.goal === 'job' ? ' · Disponible' : ''}` : `${role} · ${cap(pill[0] || '')}${d.goal === 'job' ? ' · Available' : ''}`;
+  return { headlines, about: about.join('\n\n'), banner, style: d.style };
+}
+
+/** data/PERFIL-SUGERIDO.md, written once (never overwritten: the user or the writer may polish it). */
+function ensureProfileSuggestion() {
+  const f = store.file('PERFIL-SUGERIDO.md');
+  const p = loadProfile();
+  if (fs.existsSync(f) || !p.exists || isEmpty(p.fields.role)) return { created: false, file: fs.existsSync(f) ? f : null };
+  const s = suggestLinkedInProfile(p);
+  const es = p.derived.language === 'es';
+  fs.writeFileSync(f, [
+    es ? '# Tu perfil de LinkedIn, optimizado para tu oficio (sugerencia, una sola vez)' : '# Your LinkedIn profile, optimised for your trade (a suggestion, only once)',
+    '',
+    es ? 'Cópialo si te gusta (LinkedIn → tu perfil → editar). El plugin no vuelve a insistir.' : 'Copy it if you like it (LinkedIn → your profile → edit). The plugin will not insist.',
+    '',
+    es ? '## Titular (elige uno)' : '## Headline (pick one)', '', ...s.headlines.map((h) => `- ${h}`), '',
+    es ? '## Acerca de' : '## About', '', s.about, '',
+    es ? '## Texto del banner' : '## Banner text', '', s.banner, '',
+    es ? `Diseño del banner: el mismo estilo de tus posts (${s.style}).` : `Banner design: the same style as your posts (${s.style}).`, '',
+  ].join('\n'));
+  return { created: true, file: f };
+}
+
 /** Update some fields of profile.md (others are kept) and rewrite it with the derived part. */
 function saveProfile(patch = {}) {
   const f = store.file('profile.md');
@@ -470,4 +522,4 @@ function saveProfile(patch = {}) {
   return loadProfile();
 }
 
-module.exports = { profileFromText, profileFromFile, FAMILIES, GENERAL, STYLES, STYLE_INFO, GOALS, WORK_MODES, LEVELS, detectFamily, deriveProfile, parseProfile, profileMarkdown, loadProfile, saveProfile, primaryTitle, normWorkMode, normGoal, normLevel, normStyle };
+module.exports = { suggestLinkedInProfile, ensureProfileSuggestion, profileFromText, profileFromFile, FAMILIES, GENERAL, STYLES, STYLE_INFO, GOALS, WORK_MODES, LEVELS, detectFamily, deriveProfile, parseProfile, profileMarkdown, loadProfile, saveProfile, primaryTitle, normWorkMode, normGoal, normLevel, normStyle };

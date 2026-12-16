@@ -48,6 +48,15 @@ function buildBrief({ now = new Date(), slots } = {}) {
   const q = store.loadQueue().filter((x) => x.status === 'scheduled');
   section('Already queued', q.map((x) => `- ${x.publish_at} ${one(x.text, 90)}${(x.tags || []).length ? ` [${x.tags.join(', ')}]` : ''}`).join('\n') || '—');
 
+  // Ideas the user dropped (optional, never asked for): data/inbox/ideas/*.
+  try {
+    const dir = require('path').join(store.dataDir(), 'inbox', 'ideas');
+    const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => !/^(README\.md|done|\.)/.test(f)) : [];
+    if (files.length) section('Ideas from the user (inbox/ideas — use them, then move them to inbox/ideas/done/)', files.map((f) => {
+      const p = require('path').join(dir, f);
+      return /\.(txt|md)$/i.test(f) ? `- ${f}: ${one(fs.readFileSync(p, 'utf8'), 300)}` : `- ${f} (photo: use it in a "photo" style design)`;
+    }).join('\n'));
+  } catch { /* no inbox */ }
   const exp = store.readJson('experiment.json', null);
   if (exp) section('Running experiment (experiment.json)', one(JSON.stringify(exp), 500));
 

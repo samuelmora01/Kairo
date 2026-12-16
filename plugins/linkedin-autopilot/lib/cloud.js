@@ -8,7 +8,7 @@ const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 
-const SHAREABLE = ['lessons.json', 'history.json', 'analytics.json', 'experiment.json', 'queue.json', 'profile.md', 'voice-samples.md', 'settings.json', 'api-version.json'];
+const SHAREABLE = ['PERFIL-SUGERIDO.md', 'voice.json', 'lessons.json', 'history.json', 'analytics.json', 'experiment.json', 'queue.json', 'profile.md', 'voice-samples.md', 'settings.json', 'api-version.json'];
 
 // Carousel vs single infographic image: the weekly writer alternates them until each has min_posts_each.
 const FORMAT_EXPERIMENT = {
@@ -28,6 +28,7 @@ function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'sam
   fs.mkdirSync(path.join(root, '.github', 'workflows'), { recursive: true });
   fs.mkdirSync(path.join(data, 'media'), { recursive: true });
   fs.mkdirSync(path.join(data, 'inbox', 'done'), { recursive: true });
+  fs.mkdirSync(path.join(data, 'inbox', 'ideas', 'done'), { recursive: true });
   fs.mkdirSync(path.join(data, 'brand'), { recursive: true });
   fs.mkdirSync(path.join(data, 'designs'), { recursive: true });
   const tpl = (f) => fs.readFileSync(path.join(__dirname, '..', 'cloud', f), 'utf8');
@@ -45,10 +46,13 @@ function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'sam
   put('.gitignore', 'credentials.json\ndata/credentials.json\n*.tmp\nnode_modules/\n', false);
   put('data/media/.gitkeep', '', false);
   put('data/inbox/done/.gitkeep', '', false);
+  put('data/inbox/ideas/README.md', 'Optional. Drop here a photo of your work or a note with an idea (.txt/.md) whenever you want:\nthe weekly writer uses them in the next posts and moves them to done/. Nobody will ask you for them.\n', false);
+  put('data/inbox/ideas/done/.gitkeep', '', false);
   put('data/brand/README.md', 'Put here 1-3 of your best past designs as style-1.png, style-2.png… (examples of the quality you want, not templates)\nand, if you use one, your mascot as mascot.png. The AI designs use them as references.\n', false);
   put('data/experiment.json', JSON.stringify(FORMAT_EXPERIMENT, null, 2) + '\n', false);
   put('README.md', readme(dataRepo, pluginRepo), false);
 
+  try { require('./profession').ensureProfileSuggestion(); } catch { /* no profile yet */ }
   const copied = [];
   if (withData) {
     for (const f of SHAREABLE) {
@@ -58,6 +62,12 @@ function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'sam
   }
   // Remember the repository locally: the renewal page updates its secret, start/doctor know the cloud is on.
   try { if (dataRepo && !dataRepo.includes('<')) require('./planner').saveSettings({ cloud_repo: dataRepo }); } catch { /* read-only data dir */ }
+  // Cloud mode publishes on its own by default; a mode the user already chose is kept.
+  const prof = path.join(data, 'profile.md');
+  if (fs.existsSync(prof) && !/^\s*-\s*(approval|aprobaci[oó]n)\s*:/im.test(fs.readFileSync(prof, 'utf8'))) {
+    fs.appendFileSync(prof, '- approval: autopilot\n');
+    written.push('data/profile.md (approval: autopilot — change it to review or veto if you prefer)');
+  }
   const settingsFile = path.join(data, 'settings.json');
   if (timezone || !fs.existsSync(settingsFile)) {
     const s = fs.existsSync(settingsFile) ? JSON.parse(fs.readFileSync(settingsFile, 'utf8')) : {};

@@ -69,6 +69,9 @@ jobs:
       - name: All-green check
         if: ${{ inputs.check }}
         run: node .plugin/plugins/linkedin-autopilot/cli.js check ${{ inputs.smtp_test && '--email' || '' }}
+      - name: Notify only when needed + optional weekly email (your SMTP; nothing without it)
+        continue-on-error: true
+        run: node .plugin/plugins/linkedin-autopilot/cli.js notify
       - name: Send job applications (a few per day, working hours)
         continue-on-error: true
         run: |

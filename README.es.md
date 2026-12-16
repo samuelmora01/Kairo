@@ -29,6 +29,19 @@ Enfermeras, vendedores, contadores, docentes, cocineros, técnicos y conductores
 - 📈 **Análisis automático**: `data/INSIGHTS.md` se reescribe solo con tus números reales: mejores y peores posts, temas que funcionan y que no, mejores días y horas, largo del texto, tendencia mensual y qué hacer ahora. El piloto lo sigue y cada semana te cuenta lo que aprendió.
 - 🤖 **Piloto automático opcional.** Escribe y programa la semana por sí solo.
 
+## Lo activas una vez y te olvidas
+
+`/linkedin-autopilot:start activar` deja todo funcionando y verificado de una vez: tu perfil (desde tu hoja de vida o el PDF de LinkedIn), LinkedIn conectado, tu repositorio privado en la nube con sus secretos, el workflow y las tareas programadas, y un chequeo "todo verde". Desde ahí:
+
+- **Publica solo** (en la nube el modo por defecto es autopilot; `review` y `veto` siguen disponibles, y si ya elegiste un modo se respeta).
+- **Escribe sin pedirte ideas**: los temas salen de tu perfil, de tus resultados y lecciones y de novedades verificables de tu oficio. Si algún día quieres, deja una foto o una nota en `data/inbox/ideas/`: se usa y se archiva. Nadie te la pide.
+- **Se repara solo**: los errores de red o de la API se reintentan con espera creciente, los posts atrasados pasan al siguiente buen hueco, un post que falla nunca detiene la cola y, si el token caduca, los posts esperan y salen al renovar.
+- **Solo te escribe cuando hace falta**: un correo semanal opcional (con tu propio SMTP; se apaga con `weekly_email: false`) te cuenta qué se publicó y cómo le fue, qué sale la próxima semana y las ofertas encontradas; es informativo, no tienes que hacer nada. Las únicas alertas son las que te necesitan (token por caducar, un fallo que no pudo resolver), con los enlaces directos de renovación.
+- **Tu perfil, optimizado una sola vez**: titular, "Acerca de" y texto de banner sugeridos para tu oficio en `data/PERFIL-SUGERIDO.md` y en el primer correo semanal. No vuelve a insistir.
+- **Empleo sin fricción**: por defecto envía las ofertas que publican correo y te lista las de LinkedIn en el correo semanal (o solo las de correo: `jobs-config --mode email_only`).
+
+Siendo honestos, los únicos dos toques que quedan: **renovar el acceso a LinkedIn cada 60 días** (1 minuto: el correo de aviso trae los enlaces) y, si quieres, **postular a las ofertas de LinkedIn** que encontró (enlace y carta listos). Responder comentarios sigue siendo cosa tuya.
+
 ## Pruébalo en 1 minuto sin conectar nada
 
 **1. Instala el plugin** con un solo comando en tu terminal:

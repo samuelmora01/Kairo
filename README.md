@@ -33,6 +33,19 @@ Nurses, salespeople, accountants, teachers, cooks, technicians and drivers get t
 | 📈 **Automatic analysis** | `data/INSIGHTS.md` rewrites itself from your real numbers: best and worst posts, topics that work and flop, best days and hours, text length, monthly trend and what to do now. The autopilot follows it and tells you what it learned each week. |
 | 🤖 **Optional autopilot** | A weekly job writes and queues next week's posts, and the scheduler publishes them. |
 
+## Turn it on once and forget about it
+
+`/linkedin-autopilot:start activate` leaves everything running and checked in one go: your profile (from your CV or LinkedIn PDF), LinkedIn connected, your private cloud repo with its secrets, the workflow and the scheduled tasks, and an "all green" check. From then on:
+
+- **It publishes on its own** (in the cloud the default is autopilot; `review` or `veto` stay available, and a mode you already chose is kept).
+- **It writes without asking you for ideas**: topics come from your profile, your results and lessons, and verifiable news of your trade. If you ever feel like it, drop a photo or a note in `data/inbox/ideas/` — it is used and archived. Nobody asks you for it.
+- **It fixes itself**: network and API errors are retried with backoff, late posts move to the next good slot, one failing post never stops the queue, and an expired token leaves posts waiting (they go out when you renew).
+- **It only contacts you when it must**: an optional weekly email (with your own SMTP; off with `weekly_email: false`) says what was published and how it did, what goes out next week and the jobs found — informative, nothing to do. The only alerts are the ones that need you (token about to expire, a failure it could not fix), with the direct renewal links.
+- **Your profile, optimised once**: suggested headline, About and banner text for your trade in `data/PERFIL-SUGERIDO.md` and in the first weekly email. It never insists.
+- **Job search with no friction**: by default it sends the offers that publish an email and lists the LinkedIn ones in the weekly email (or only the email ones: `jobs-config --mode email_only`).
+
+Honestly, the only two touches left: **renewing LinkedIn access every 60 days** (1 minute: the warning email has the links) and, if you want, **applying to the LinkedIn offers** it found (link + letter ready). Replying to comments is up to you.
+
 ## Try it in 1 minute, without connecting anything
 
 **1. Install the plugin** with one command in your terminal:
@@ -100,7 +113,7 @@ schedule week.json [--min-score 85] | train pack.json | lessons | token-check [-
 import-analytics export.xlsx | infographic spec.json --out img | poster spec.json --out img
 design spec.json --out img | generate-image "prompt" --out art.png [--aspect 4:5] | render-pending [--dry] | learn add --kind works --text "…" | learn remove <id>
 init-cloud <repo folder> --repo owner/name [--timezone America/Bogota]
-start | export post.txt [--image x.png] | renew | check [--email] | cloud-secrets --repo owner/name | doctor --fix | voice
+start [activate] | notify | profile-suggest | export post.txt [--image x.png] | renew | check [--email] | cloud-secrets --repo owner/name | doctor --fix | voice
 profile from-file cv.pdf | profile [set --role "…" --city … --country … --work-mode remote|onsite|hybrid --goal brand|job|clients]
 render-html design.html [--style clean-pro|warm|elegant|photo|neon-tech]
 jobs-search [--keywords "a,b"] [--location "Cali, Colombia"] [--mode remote] | jobs-read <id> | jobs-add apps.json | jobs | jobs-send | smtp-test
@@ -143,7 +156,7 @@ claude plugin validate ./plugins/linkedin-autopilot
 claude --plugin-dir ./plugins/linkedin-autopilot
 ```
 
-The 41 end-to-end tests run against a fake LinkedIn API and a fake LinkedIn Jobs. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel and infographic PDF validity, AI pictures (Gemini request, PNG decoding, full AI designs with proofreading and fallback, render-pending, never publishing a post without its picture), archive import, LinkedIn's analytics export (Spanish and English), training lessons, the automatic INSIGHTS.md analysis (joining the data copy and the export by day), the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher, the setup page, the professional profile for many trades, the design styles, the LinkedIn Jobs search and offer reading, job applications (only published emails, SMTP with the CV attached), PDF text and profile from a CV, automatic voice, the next-step guide, exporting without connecting, doctor --fix, the all-green check, the renewal page and the MCP protocol.
+The 43 end-to-end tests run against a fake LinkedIn API and a fake LinkedIn Jobs. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel and infographic PDF validity, AI pictures (Gemini request, PNG decoding, full AI designs with proofreading and fallback, render-pending, never publishing a post without its picture), archive import, LinkedIn's analytics export (Spanish and English), training lessons, the automatic INSIGHTS.md analysis (joining the data copy and the export by day), the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher, the setup page, the professional profile for many trades, the design styles, the LinkedIn Jobs search and offer reading, job applications (only published emails, SMTP with the CV attached), PDF text and profile from a CV, automatic voice, the next-step guide, exporting without connecting, doctor --fix, the all-green check, the renewal page, the self-healing queue, alerts only when needed, the weekly email, the profile suggestion and the MCP protocol.
 
 ## License
 

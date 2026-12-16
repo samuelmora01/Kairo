@@ -24,6 +24,9 @@ const DEFAULTS = {
   hours: ['08:00', '18:00'],
   days: [1, 2, 3, 4, 5],
   repeat_company_days: 90,
+  // email_and_list (default): email the offers that publish an address, list the LinkedIn ones in
+  // the weekly email; email_only: only offers that publish an application email.
+  mode: 'email_and_list',
 };
 
 function ensureDir() { fs.mkdirSync(path.join(store.dataDir(), 'jobs'), { recursive: true }); }
@@ -52,6 +55,7 @@ function problems(a, list, cfg, now = new Date()) {
     if (!mailer.isEmail(a.to)) out.push(`"to" must be the application email published in the offer (got ${a.to || 'nothing'})`);
     else if (offer && !(offer.emails || []).includes(String(a.to).toLowerCase())) out.push(`${a.to} does not appear in the offer's text${(offer.emails || []).length ? ` (it publishes: ${offer.emails.join(', ')})` : ' (it publishes no email: use channel "linkedin")'} — never guess addresses`);
   } else if (a.channel !== 'linkedin') out.push(`channel must be "linkedin" or "email" (got ${a.channel})`);
+  else if (cfg.mode === 'email_only') out.push('jobs mode is email_only: only offers that publish an application email are kept');
   const body = String(a.body || '');
   if (body.length < 350) out.push('the letter is too short: write 120-250 words for this company');
   if (body.length > 2600) out.push('the letter is too long: keep it under ~250 words');
@@ -134,12 +138,12 @@ async function sendDue({ now = new Date(), dry = false, force = false } = {}) {
     item.last_error = e.message;
     if (e.smtp === 535 || e.smtp === 534 || /AUTH/.test(e.message)) {
       save(list);
-      require('./system').addAlert(`Job applications NOT sent: the mail server rejected SMTP_USER / SMTP_PASSWORD (${e.message}). For Gmail use an app password.`);
+      require('./system').addAlert(`Job applications NOT sent: the mail server rejected SMTP_USER / SMTP_PASSWORD (${e.message}). For Gmail use an app password.`, { level: 'action', key: 'smtp-auth' });
       return { sent: 0, queued: queued.length, error: e.message, auth_failed: true };
     }
     if ((e.smtp >= 550 && e.smtp < 560) || item.attempts >= 3) {
       item.status = 'failed';
-      require('./system').addAlert(`Application to ${item.company} (${item.to}) failed: ${e.message}`);
+      require('./system').addAlert(`Application to ${item.company} (${item.to}) failed: ${e.message}`, { level: 'info' });
     }
   }
   save(list);
