@@ -1,8 +1,8 @@
 {
   "name": "linkedin-autopilot",
   "displayName": "LinkedIn Autopilot",
-  "version": "0.16.0",
-  "description": "Your LinkedIn ghostwriter, carousel designer and scheduler: writes in your voice, scores drafts for reach, renders PDF carousels, picks the best slots and publishes to your personal profile with the official API. Free, zero dependencies.",
+  "version": "0.17.0",
+  "description": "Your LinkedIn on autopilot, for any profession: writes about your trade in your voice, designs each post in a style that fits it, scores drafts for reach, publishes at the best slots with the official API, and finds jobs on LinkedIn Jobs with a specific letter for each offer. Free, zero dependencies.",
   "author": {
     "name": "samuelmora01",
     "url": "https://github.com/samuelmora01"
@@ -16,7 +16,8 @@
     "personal-brand",
     "scheduler",
     "mcp",
-    "content"
+    "content",
+    "jobs"
   ],
   "userConfig": {
     "client_id": {
