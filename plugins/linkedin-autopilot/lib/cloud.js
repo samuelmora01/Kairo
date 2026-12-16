@@ -102,6 +102,12 @@ LinkedIn → your profile → Analytics → Content → last 365 days → Export
 \`data/INSIGHTS.md\`: what works, what does not, best days and hours, what to do now. The weekly
 writer follows it and tells you what it learned.
 
+## Optional: statistics with no Excel at all
+With LinkedIn's \`r_member_postAnalytics\` permission (Community Management API, free, LinkedIn
+reviews the request) GitHub reads the numbers of every post daily. Ask Claude
+\`/linkedin-autopilot:linkedin estadísticas automáticas\` for the steps; the token goes in the
+\`LINKEDIN_ANALYTICS_TOKEN\` secret.
+
 ## Format experiment
 \`data/experiment.json\` runs carousel vs single image: the writer alternates both (tags
 \`formato-carrusel\` / \`formato-imagen\`) and, with enough posts, records the winner as a lesson.

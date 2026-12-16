@@ -20,7 +20,7 @@ process.env.LINKEDIN_BACKOFF_MS = '1';
 
 const calls = [];
 const NEWEST_SUPPORTED = '202610';
-const mode = { comment404: 0, restPosts403: false, restComments403: false, fail503Once: false };
+const mode = { analytics403: false, comment404: 0, restPosts403: false, restComments403: false, fail503Once: false };
 let server;
 let shareN = 0;
 
@@ -65,6 +65,13 @@ function startFake() {
             return json(201, null, { 'x-restli-id': 'urn:li:comment:(urn:li:activity:1,99)' });
           }
           if (req.url.startsWith('/rest/posts/') && req.method === 'DELETE') return json(204, null);
+          if (req.url.startsWith('/rest/memberCreatorPostAnalytics?')) {
+            if (mode.analytics403) return json(403, { message: 'Not enough permissions to access: memberCreatorPostAnalytics' });
+            const q = new URL(req.url, base).searchParams;
+            const id = Number((q.get('entity').match(/(\d+)\)$/) || [])[1] || 0);
+            const base10 = { IMPRESSION: 1000, MEMBERS_REACHED: 600, REACTION: 30, COMMENT: 4, RESHARE: 2 }[q.get('queryType')];
+            return json(200, { elements: [{ count: base10 + (id % 7), metricType: q.get('queryType'), targetEntity: { share: 'x' } }], paging: { count: 10, start: 0 } });
+          }
         }
         json(404, { message: 'not found ' + req.url });
       });
@@ -540,6 +547,41 @@ test('insights for a brand-new user: archive (text + hour, share ids) and export
   assert.ok(out.recommendations.some((x) => /Post between 05:00 and 09:59/.test(x)), out.recommendations.join(' / '));
   assert.match(out.markdown, /Only 6 posts|What does not/);
   fs.rmSync(dir, { recursive: true, force: true }); fs.unlinkSync(xlsx);
+});
+
+test('automatic statistics: the analytics API fills impressions daily within the call budget, and stops cleanly without permission', async () => {
+  reset();
+  const pa = require('../lib/postanalytics');
+  const now = new Date('2026-12-20T12:00:00Z');
+  store.recordPublished({ local_id: 'q1', post_urn: 'urn:li:share:7539031736245108736', url: 'https://www.linkedin.com/feed/update/urn:li:share:7539031736245108736/', text: 'A post published by the autopilot with enough text to count', tags: [] });
+  const h0 = store.loadHistory(); h0[0].published_at = '2026-12-16T18:20:00Z'; store.writeJson('history.json', h0);
+  store.addPastPost({ text: 'An old post imported from the data archive of the user', published_at: '2026-03-10T13:00:00Z', url: 'https://www.linkedin.com/feed/update/urn%3Ali%3AugcPost%3A7300000000000000003/' });
+  store.addPastPost({ text: 'A post only known by its activity id from the analytics export', published_at: '2026-03-12T13:00:00Z', url: 'https://www.linkedin.com/feed/update/urn:li:activity:7300000000000000009/' });
+  assert.strictEqual(pa.entityParam('urn:li:ugcPost:1'), '(ugc:urn%3Ali%3AugcPost%3A1)');
+  const before = calls.length;
+  const r = await pa.fetchMetrics({ now });
+  assert.strictEqual(r.updated, 2, JSON.stringify(r));
+  assert.strictEqual(calls.length - before, 10, 'five metrics per post');
+  assert.ok(calls.slice(before).every((c) => c.headers['x-restli-protocol-version'] === '2.0.0' && /queryType=(IMPRESSION|MEMBERS_REACHED|REACTION|COMMENT|RESHARE)&aggregation=TOTAL/.test(c.url)));
+  const h = store.loadHistory();
+  const recent = h.find((x) => x.local_id === 'q1');
+  assert.deepStrictEqual(Object.keys(recent.metrics.at(-1)).sort(), ['at', 'comments', 'impressions', 'members_reached', 'reactions', 'reposts', 'source'].sort());
+  assert.strictEqual(recent.metrics.at(-1).source, 'linkedin-api');
+  assert.ok(fs.existsSync(store.file('INSIGHTS.md')), 'insights refreshed');
+  const again = await pa.fetchMetrics({ now: new Date(now.getTime() + 3600000) });
+  assert.strictEqual(again.updated, 0, 'not twice the same day');
+  const tomorrow = await pa.fetchMetrics({ now: new Date(now.getTime() + 86400000), limit: 5 });
+  assert.strictEqual(tomorrow.updated, 1, 'only the recent post is refreshed daily, within the budget');
+  mode.analytics403 = true;
+  store.recordPublished({ local_id: 'q2', post_urn: 'urn:li:share:7539031736245108999', text: 'Another post from the autopilot that has no numbers yet', tags: [] });
+  const denied = await pa.fetchMetrics({ now: new Date(now.getTime() + 2 * 86400000) });
+  assert.strictEqual(denied.enabled, false);
+  assert.match(denied.error, /r_member_postAnalytics/);
+  const n = calls.length;
+  const skipped = await pa.fetchMetrics({ now: new Date(now.getTime() + 3 * 86400000) });
+  assert.strictEqual(skipped.enabled, false);
+  assert.strictEqual(calls.length, n, 'no calls while the permission is missing (retries weekly)');
+  mode.analytics403 = false;
 });
 
 test('infographic: one page PDF with cards, rejects empty specs', () => {

@@ -59,7 +59,8 @@ function importArchive(p) {
     const url = iLink >= 0 ? r[iLink] : null;
     posts.push({ text, date: r[iDate] });
     if (url && known.has(url)) continue;
-    history.push({ imported: true, published_at: r[iDate] ? new Date(r[iDate].replace(' ', 'T') + 'Z').toISOString() : null, url, text, format: 'text', tags: [], hook: text.split('\n').find((l) => l.trim()), metrics: [] });
+    const urn = (String(url || '').replace(/%3A/gi, ':').match(/urn:li:(?:share|ugcPost):\d{10,}/) || [])[0];
+    history.push({ imported: true, ...(urn ? { post_urn: urn } : {}), published_at: r[iDate] ? new Date(r[iDate].replace(' ', 'T') + 'Z').toISOString() : null, url, text, format: 'text', tags: [], hook: text.split('\n').find((l) => l.trim()), metrics: [] });
     added++;
   }
   store.writeJson('history.json', history);

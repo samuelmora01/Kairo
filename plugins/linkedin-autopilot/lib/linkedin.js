@@ -84,9 +84,9 @@ async function token() {
 
 // ---- HTTP ---------------------------------------------------------------
 // Retries 429 and 5xx with backoff (honours Retry-After).
-async function raw(method, url, { headers = {}, body, rest = true, auth = true } = {}) {
+async function raw(method, url, { headers = {}, body, rest = true, auth = true, bearer } = {}) {
   const h = { ...headers };
-  if (auth) h.Authorization = `Bearer ${await token()}`;
+  if (auth) h.Authorization = `Bearer ${bearer || await token()}`;
   if (rest) h['X-Restli-Protocol-Version'] = '2.0.0';
   const isBinary = body instanceof Uint8Array;
   if (body !== undefined && !isBinary && !h['Content-Type']) h['Content-Type'] = 'application/json';
@@ -127,11 +127,11 @@ function parse(text) {
 }
 
 // Versioned call to /rest/... with automatic version fallback.
-async function rest(method, pathname, body, extraHeaders = {}) {
+async function rest(method, pathname, body, extraHeaders = {}, { bearer } = {}) {
   const { version, forced } = currentVersion();
   const candidates = forced ? [version] : [version, ...candidateVersions().filter((v) => v !== version)];
   for (const v of candidates) {
-    const { res, text } = await raw(method, `${API()}/rest${pathname}`, { headers: { 'LinkedIn-Version': v, ...extraHeaders }, body });
+    const { res, text } = await raw(method, `${API()}/rest${pathname}`, { headers: { 'LinkedIn-Version': v, ...extraHeaders }, body, bearer });
     if (res.ok) {
       if (!forced) store.writeJson('api-version.json', { version: v, checked_at: new Date().toISOString() });
       return { status: res.status, headers: res.headers, json: parse(text), version: v };
@@ -403,4 +403,4 @@ async function deletePost(postUrn) {
   return { deleted: postUrn };
 }
 
-module.exports = { createPost, deletePost, comment, whoami, personUrn, candidateVersions, isVersionError, LinkedInError, refreshIfPossible };
+module.exports = { rest, createPost, deletePost, comment, whoami, personUrn, candidateVersions, isVersionError, LinkedInError, refreshIfPossible };

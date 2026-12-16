@@ -29,6 +29,7 @@ jobs:
     env:
       LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
       LINKEDIN_TOKEN_EXPIRES_AT: ${{ vars.LINKEDIN_TOKEN_EXPIRES_AT }}
+      LINKEDIN_ANALYTICS_TOKEN: ${{ secrets.LINKEDIN_ANALYTICS_TOKEN }}   # optional: automatic statistics (r_member_postAnalytics)
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}   # free AI pictures (Workers AI)
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}             # paid AI designs (optional)
@@ -52,6 +53,9 @@ jobs:
           fi
       - name: Publish due posts and follow-up comments
         run: node .plugin/plugins/linkedin-autopilot/cli.js publish-due
+      - name: Read post statistics from LinkedIn (if the permission was granted)
+        continue-on-error: true
+        run: node .plugin/plugins/linkedin-autopilot/cli.js fetch-metrics
       - name: Analyse what works (imports data/inbox/*.xlsx, writes data/INSIGHTS.md)
         continue-on-error: true
         run: node .plugin/plugins/linkedin-autopilot/cli.js insights --inbox

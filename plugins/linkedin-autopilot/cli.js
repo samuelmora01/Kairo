@@ -44,6 +44,7 @@ Usage:
   linkedin-autopilot generate-image "prompt" [--out art.png] [--aspect 4:5] [--use background|hero|full] [--allow-text]   Needs GEMINI_API_KEY
   linkedin-autopilot render-pending [--dry]   Generate the pictures of queued posts that carry "render" (cloud step)
   linkedin-autopilot import-analytics <export.xlsx>   Load LinkedIn's Analytics → Content export (real impressions per post)
+  linkedin-autopilot fetch-metrics [--dry]   Read post impressions from LinkedIn's API (needs r_member_postAnalytics; LINKEDIN_ANALYTICS_TOKEN)
   linkedin-autopilot insights [--inbox]   Write INSIGHTS.md: what works, best days/hours, recommendations (--inbox: import data/inbox/*.xlsx first)
   linkedin-autopilot learn add --kind works|avoid|style|audience|fact --text "…" [--evidence "…"] | learn remove <id>
   linkedin-autopilot setup   The easy way: a local page connects LinkedIn and saves your profile in ~3 minutes
@@ -240,6 +241,8 @@ async function main() {
       return print(store.loadLessons().map((l) => `[${l.kind}] ${l.text}`));
     case 'report':
       return print(performanceReport());
+    case 'fetch-metrics':
+      return print(await require('./lib/postanalytics').fetchMetrics({ dry: !!args.dry }));
     case 'insights': {
       const ins = require('./lib/insights');
       if (args.inbox) return print(ins.processInbox());

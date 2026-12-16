@@ -319,6 +319,12 @@ const tools = [
     handler: async () => performanceReport(),
   },
   {
+    name: 'linkedin_fetch_metrics',
+    description: 'Read the real numbers (impressions, reach, reactions, comments, reposts) of the user\'s posts straight from LinkedIn\'s Member Post Analytics API and refresh INSIGHTS.md — no Excel needed. Needs the r_member_postAnalytics permission (Community Management API, free on request); without it, it says so and the Excel export keeps working. The cloud workflow runs it by itself.',
+    inputSchema: obj({ dry: { type: 'boolean', description: 'Only list what would be fetched' } }),
+    handler: async ({ dry } = {}) => require('./lib/postanalytics').fetchMetrics({ dry: !!dry }),
+  },
+  {
     name: 'linkedin_insights',
     description: 'The user-facing analysis, in their language: best and worst posts, topics that work and that flop, best weekdays and hours, text length, impressions per month and concrete recommendations. Imports any LinkedIn export left in data/inbox first, writes INSIGHTS.md and returns its markdown. Show the recommendations to the user whenever they ask how it is going, after any import, and when planning the week.',
     inputSchema: obj(),

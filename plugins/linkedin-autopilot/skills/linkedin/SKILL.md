@@ -1,7 +1,7 @@
 ---
 name: linkedin
 description: The one command for LinkedIn. First time it connects LinkedIn, learns the user's style and turns on the autopilot (posts written, designed and published on their own). After that it writes a post about an idea, plans the week, shows what is working or learns from new results. Use for anything about the user's LinkedIn posts.
-argument-hint: "[an idea for a post | semana | reporte | an analytics .xlsx | nothing]"
+argument-hint: "[an idea for a post | semana | reporte | estadísticas automáticas | an analytics .xlsx | nothing]"
 ---
 
 # LinkedIn autopilot — one command
@@ -28,6 +28,14 @@ Follow `linkedin-autopilot:post`: one post with its HTML infographic, scored ≥
 
 ## D. "reporte" / "report" / "cómo voy", or an analytics .xlsx
 An .xlsx → `linkedin_import_analytics` (in cloud mode it is enough to drop it in the private repo's `data/inbox/`: GitHub imports it and rewrites `data/INSIGHTS.md` by itself).
-Then call `linkedin_insights` and show the user, briefly and in their words: what works, what does not, best days and hours (or that the hour test is still running), and "what to do now". Update the lessons with what the numbers prove (`linkedin-autopilot:train` rules: never invent evidence) and, if the evidence is solid (≥3 posts per group), the settings' day/slot order. If the last import is over a month old, remind them to export a new Excel (profile → Analytics → Content → Export) — it is the only manual step, LinkedIn does not give personal analytics to apps.
+Then call `linkedin_insights` (if statistics come from the API, `linkedin_fetch_metrics` first) and show the user, briefly and in their words: what works, what does not, best days and hours (or that the hour test is still running), and "what to do now". Update the lessons with what the numbers prove (`linkedin-autopilot:train` rules: never invent evidence) and, if the evidence is solid (≥3 posts per group), the settings' day/slot order. If the last import is over a month old, remind them to export a new Excel (profile → Analytics → Content → Export) — it is the only manual step, LinkedIn does not give personal analytics to apps.
 
-Always obey `linkedin_lessons` and the playbook `linkedin-autopilot:linkedin-growth`. The user does not comment on their own posts unless the setting `self_comments` is on.
+## E. "estadísticas automáticas" / "permisos" / "sin Excel", or the user wants it to do everything by itself
+The plugin already uses every permission LinkedIn gives free apps without review (publish, comment, delete). The one that removes the last manual step — reading post statistics — is `r_member_postAnalytics` (Community Management API, free, LinkedIn reviews the request). Check `linkedin_fetch_metrics` (dry): if it is enabled, say so and stop. Otherwise guide the user, one step at a time, waiting for each "listo":
+1. developer.linkedin.com → My apps → **Create app** (a new one: LinkedIn wants the Community Management API alone in its app). It asks for a LinkedIn Page: their own page, or create a free one (e.g. their name as a personal brand); verify the app from that page (Settings tab → Verify).
+2. **Products** → Community Management API → Request access → fill the form honestly: use case "analytics of my own posts for my personal posting tool", their name, their website or GitHub. Development tier is enough (100 calls/day per member; the plugin uses ≤ 80).
+3. When LinkedIn approves it (it emails them; it can take days, and LinkedIn may refuse), **Auth → OAuth 2.0 tools → Create token** with `r_member_postAnalytics` (and `w_member_social` if they want to post with this app too) → copy it.
+4. Cloud mode: private repo → Settings → Secrets and variables → Actions → New secret `LINKEDIN_ANALYTICS_TOKEN`. Local mode: `LINKEDIN_ANALYTICS_TOKEN` in the environment. Never ask for the token in the chat.
+From then on GitHub reads the numbers of every post daily and INSIGHTS.md updates itself; the Excel is no longer needed. Without the permission everything keeps working with the monthly Excel. Never log in as the user, use their password or scrape LinkedIn: it breaks LinkedIn's terms and puts their account at risk.
+
+ and the playbook `linkedin-autopilot:linkedin-growth`. The user does not comment on their own posts unless the setting `self_comments` is on.
