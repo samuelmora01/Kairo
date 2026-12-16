@@ -298,10 +298,18 @@ async function createPost(opts) {
   const result = { post_urn, url: post_urn ? `https://www.linkedin.com/feed/update/${post_urn}/` : null, api: r.version ? `rest ${r.version}` : 'v2 legacy' };
 
   if (opts.first_comment && post_urn) {
-    try {
-      result.first_comment = await comment(post_urn, opts.first_comment, author);
-    } catch (e) {
-      result.first_comment_error = `${e.message} — post it by hand: ${opts.first_comment}`;
+    // A brand-new post is not commentable for a few seconds (404 "Unable to obtain activity"): wait and retry.
+    const waits = String(process.env.LINKEDIN_COMMENT_WAITS_MS || '4000,10000,20000').split(',').map(Number);
+    for (let i = 0; ; i++) {
+      try {
+        result.first_comment = await comment(post_urn, opts.first_comment, author);
+        delete result.first_comment_error;
+        break;
+      } catch (e) {
+        result.first_comment_error = `${e.message} — post it by hand: ${opts.first_comment}`;
+        if (e.status !== 404 || i >= waits.length) break;
+        await new Promise((res) => setTimeout(res, waits[i]));
+      }
     }
   }
   return result;

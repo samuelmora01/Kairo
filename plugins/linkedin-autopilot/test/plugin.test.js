@@ -14,12 +14,13 @@ const home = fs.mkdtempSync(path.join(os.tmpdir(), 'li-autopilot-'));
 process.env.LINKEDIN_AUTOPILOT_HOME = home;
 process.env.LINKEDIN_ACCESS_TOKEN = 'test-token-0123456789abcdefghijklmnop';
 process.env.LINKEDIN_MEDIA_WAIT_MS = '3000';
+process.env.LINKEDIN_COMMENT_WAITS_MS = '5,5';
 process.env.LINKEDIN_POLL_MS = '10';
 process.env.LINKEDIN_BACKOFF_MS = '1';
 
 const calls = [];
 const NEWEST_SUPPORTED = '202610';
-const mode = { restPosts403: false, restComments403: false, fail503Once: false };
+const mode = { comment404: 0, restPosts403: false, restComments403: false, fail503Once: false };
 let server;
 let shareN = 0;
 
@@ -35,6 +36,7 @@ function startFake() {
         const base = `http://127.0.0.1:${server.address().port}`;
         const json = (status, obj, headers = {}) => { res.writeHead(status, { 'Content-Type': 'application/json', ...headers }); res.end(obj ? JSON.stringify(obj) : ''); };
         if (req.headers.authorization !== 'Bearer test-token-0123456789abcdefghijklmnop') return json(401, { message: 'bad token' });
+        if (mode.comment404 > 0 && req.method === 'POST' && req.url.includes('/socialActions/')) { mode.comment404--; return json(404, { message: "Unable to obtain activity for urn" }); }
         if (mode.fail503Once) { mode.fail503Once = false; return json(503, { message: 'try later' }); }
         if (req.url === '/v2/userinfo') return json(200, { sub: 'abc123', name: 'Test User', email: 't@example.com' });
         if (req.url.startsWith('/upload/')) return json(201, null, { etag: `etag-${req.url}` });
@@ -718,4 +720,24 @@ test('HTML design: Claude\'s HTML is drawn to a 1080×1620 PNG with the kit, che
   assert.ok(res && res.ok, JSON.stringify(rr));
   assert.strictEqual(res.media, 'media/q-design.png');
   assert.ok(fs.existsSync(path.join(store.dataDir(), 'media', 'q-design.png')));
+});
+
+test('first comment: a just-created post that LinkedIn cannot comment on yet is retried, then on the next run', async () => {
+  const { publishDue } = require('../lib/scheduler');
+  const store = require('../lib/store');
+  const past = () => new Date(Date.now() - 60000).toISOString();
+  mode.comment404 = 2; // refused twice right after publishing, then accepted
+  const a = store.addToQueue({ text: 'Post A con primer comentario que llega tarde\n\n¿Te pasó?', publish_at: past(), first_comment: 'Recurso: la documentación oficial.', allow_duplicate: true });
+  const r1 = await publishDue();
+  const ra = r1.results.find((x) => x.id === a.id);
+  assert.ok(ra.ok && ra.first_comment && !ra.first_comment_error, JSON.stringify(ra));
+
+  mode.comment404 = 3; // still refused after every in-run retry: kept for the next run
+  const b = store.addToQueue({ text: 'Post B cuyo comentario se publica en la siguiente pasada\n\n¿Y a ti?', publish_at: past(), first_comment: 'Bonus: otro recurso útil.', allow_duplicate: true });
+  await publishDue();
+  const hb = () => store.loadHistory().find((x) => x.local_id === b.id);
+  assert.strictEqual(hb().first_comment_retry.status, 'pending');
+  const r3 = await publishDue({ now: new Date(Date.now() + 1000) });
+  assert.ok(r3.follow_up_comments.some((x) => x.kind === 'first_comment_retry' && x.ok), JSON.stringify(r3));
+  assert.strictEqual(hb().first_comment_retry.status, 'done');
 });

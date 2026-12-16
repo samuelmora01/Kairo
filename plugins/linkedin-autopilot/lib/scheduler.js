@@ -57,8 +57,9 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
       const r = await li.createPost(withMediaPaths(item));
       store.updateQueueItem(item.id, { status: 'published', post_urn: r.post_urn, url: r.url, published_at: new Date().toISOString() });
       const followUp = item.follow_up_comment ? { text: item.follow_up_comment, due_at: new Date(Date.now() + (item.follow_up_after_minutes ?? 150) * 60000).toISOString(), status: 'pending' } : undefined;
-      store.recordPublished({ local_id: item.id, post_urn: r.post_urn, url: r.url, text: item.text, format: formatOf(item), tags: item.tags || [], hook: firstLine(item.text), scheduled_for: item.publish_at, ...(followUp ? { follow_up: followUp } : {}) });
-      if (r.first_comment_error) system.addAlert(`Post ${item.id} published but the first comment failed: ${r.first_comment_error}`);
+      // First comment still not accepted: retry it on the next runs instead of losing it.
+      const firstRetry = r.first_comment_error && item.first_comment ? { text: item.first_comment, due_at: new Date().toISOString(), status: 'pending', last_error: r.first_comment_error } : undefined;
+      store.recordPublished({ local_id: item.id, post_urn: r.post_urn, url: r.url, text: item.text, format: formatOf(item), tags: item.tags || [], hook: firstLine(item.text), scheduled_for: item.publish_at, ...(followUp ? { follow_up: followUp } : {}), ...(firstRetry ? { first_comment_retry: firstRetry } : {}) });
       results.push({ id: item.id, ok: true, ...r });
     } catch (e) {
       const attempts = (item.attempts || 0) + 1;
@@ -81,17 +82,22 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
   const followUps = [];
   const hist = store.loadHistory();
   for (const h of hist) {
-    if (!h.follow_up || h.follow_up.status !== 'pending' || new Date(h.follow_up.due_at) > now || !h.post_urn) continue;
-    try {
-      await li.comment(h.post_urn, h.follow_up.text);
-      h.follow_up.status = 'done';
-      h.follow_up.done_at = new Date().toISOString();
-      followUps.push({ post: h.post_urn, ok: true });
-    } catch (e) {
-      h.follow_up.attempts = (h.follow_up.attempts || 0) + 1;
-      if (h.follow_up.attempts >= 3) { h.follow_up.status = 'failed'; system.addAlert(`Follow-up comment on ${h.post_urn} failed: ${e.message}`); }
-      h.follow_up.last_error = e.message;
-      followUps.push({ post: h.post_urn, ok: false, error: e.message });
+    // first_comment_retry: a first comment LinkedIn refused right after publishing; follow_up: the later one.
+    for (const key of ['first_comment_retry', 'follow_up']) {
+      const c = h[key];
+      if (!c || c.status !== 'pending' || new Date(c.due_at) > now || !h.post_urn) continue;
+      try {
+        await li.comment(h.post_urn, c.text);
+        c.status = 'done';
+        c.done_at = new Date().toISOString();
+        followUps.push({ post: h.post_urn, kind: key, ok: true });
+      } catch (e) {
+        c.attempts = (c.attempts || 0) + 1;
+        const max = key === 'follow_up' ? 3 : 6;
+        if (c.attempts >= max) { c.status = 'failed'; system.addAlert(`${key === 'follow_up' ? 'Follow-up' : 'First'} comment on ${h.post_urn} failed — post it by hand: ${c.text} (${e.message})`); }
+        c.last_error = e.message;
+        followUps.push({ post: h.post_urn, kind: key, ok: false, error: e.message });
+      }
     }
   }
   if (followUps.length) store.writeJson('history.json', hist);
