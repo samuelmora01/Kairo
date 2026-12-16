@@ -40,8 +40,10 @@ Usage:
   linkedin-autopilot render-html design.html [--out x.png] [--scale 2] [--style clean-pro|warm|elegant|photo|neon-tech]   Draw an HTML design (design kit + style + fonts) to a 1080×1620 PNG with Chrome. Free, no key
   linkedin-autopilot profile [set --role "…" --city … --country … --work-mode remote|onsite|hybrid --goal brand|job|clients]   Professional profile + what is derived from it
   linkedin-autopilot jobs | jobs-config --cv <file> --name "Ana Pérez" [--daily-limit 5] [--hours 08:00-18:00]
+  linkedin-autopilot jobs-search [--keywords "a,b"] [--location "Cali, Colombia"] [--mode remote|onsite|hybrid|any] [--days 7]   LinkedIn Jobs (public listings, from the profile)
+  linkedin-autopilot jobs-read <id|url>    Read one LinkedIn offer (description, criteria, published emails) — required before applying
   linkedin-autopilot jobs-add <applications.json> | jobs-send [--dry] | jobs-done <id> [--status applied|interview|rejected]
-  linkedin-autopilot smtp-test [--to me@x.com]   Job applications by email (SMTP_USER / SMTP_PASSWORD, Gmail: app password)
+  linkedin-autopilot smtp-test [--to me@x.com]   Only for LinkedIn offers that publish an application email (SMTP_USER / SMTP_PASSWORD, Gmail: app password)
   linkedin-autopilot generate-image "prompt" [--out art.png] [--aspect 4:5] [--use background|hero|full] [--allow-text]   Needs GEMINI_API_KEY
   linkedin-autopilot render-pending [--dry]   Generate the pictures of queued posts that carry "render" (cloud step)
   linkedin-autopilot import-analytics <export.xlsx>   Load LinkedIn's Analytics → Content export (real impressions per post)
@@ -209,6 +211,12 @@ async function main() {
       if (args.hours) patch.hours = String(args.hours).split('-');
       return print(require('./lib/jobs').saveConfig(patch));
     }
+    case 'jobs-search': {
+      const kw = args.keywords ? String([].concat(args.keywords).join(',')).split(',') : undefined;
+      return print(await require('./lib/linkedinjobs').searchJobs({ keywords: kw, location: args.location, workMode: args.mode, days: args.days ? Number(args.days) : undefined, limit: args.limit ? Number(args.limit) : undefined, pages: args.pages ? Number(args.pages) : undefined }));
+    }
+    case 'jobs-read':
+      return print(await require('./lib/linkedinjobs').readOffer(args._[1]));
     case 'jobs-add': {
       const j = require('./lib/jobs');
       const raw = JSON.parse(fs.readFileSync(args._[1], 'utf8'));

@@ -958,19 +958,39 @@ test('job applications: checked, sent by SMTP with the CV attached, one at a tim
     fs.writeFileSync(path.join(store.dataDir(), 'jobs', 'Hoja de vida - Ana Pérez.pdf'), '%PDF-1.4 fake cv');
     jobs.saveConfig({ cv: 'jobs/Hoja de vida - Ana Pérez.pdf', name: 'Ana Pérez' });
     const letter = (c) => `Hola equipo de ${c},\n\nVi la vacante de QA Tester Junior remoto y quiero postularme. En mi experiencia ejecuté pruebas funcionales, de regresión y re-test sobre aplicaciones web, reporté defectos con pasos para reproducir y evidencia, y automaticé casos con Selenium WebDriver. También manejo SQL para validar datos y trabajo con Git y Scrum, que son parte de lo que piden.\n\nMe interesa ${c} por sus proyectos de software a la medida. Tengo disponibilidad inmediata.\n\nAdjunto mi hoja de vida.\n\nAna Pérez\n+57 300 000 0000`;
-    const a = jobs.addApplication({ company: 'Acme S.A.S.', role: 'QA Tester Junior', to: 'talento@acme.example', subject: 'Postulación QA Tester Junior — Ana Pérez', body: letter('Acme'), url: 'https://example.com/o/1' });
+    const lj = require('../lib/linkedinjobs');
+    const li = (id) => `https://www.linkedin.com/jobs/view/${id}/`;
+    const offer = (id, company, emails = [], extra = {}) => lj.saveOffer({ id, company, title: 'QA', url: li(id), description: `Oferta de ${company}. ${emails.map((e) => `Envía tu hoja de vida a ${e}`).join('. ')}`, emails, closed: false, ...extra });
+    offer('4000000001', 'Acme', ['talento@acme.example']);
+    offer('4000000002', 'Gamma');
+    offer('4000000003', 'Delta', ['empleo@delta.example']);
+    offer('4000000004', 'Epsilon');
+    offer('4000000005', 'ACME SAS', ['rrhh@acme.example']);
+    offer('4000000006', 'Beta', ['jobs@beta.example']);
+    offer('4000000007', 'Zeta', [], { closed: true });
+    const a = jobs.addApplication({ company: 'Acme S.A.S.', role: 'QA Tester Junior', channel: 'email', to: 'talento@acme.example', subject: 'Postulación QA Tester Junior — Ana Pérez', body: letter('Acme'), url: 'https://co.linkedin.com/jobs/view/qa-tester-junior-at-acme-4000000001?position=1&refId=x' });
     assert.strictEqual(a.status, 'queued');
-    assert.throws(() => jobs.addApplication({ company: 'ACME SAS', role: 'Dev', to: 'rrhh@acme.example', subject: 'x', body: letter('Acme') }), /already applied/);
-    assert.throws(() => jobs.addApplication({ company: 'Beta', role: 'QA', to: 'jobs@beta.example', subject: 'Postulación', body: letter('[Empresa]') }), /placeholder/);
-    const p = jobs.addApplication({ company: 'Gamma', role: 'QA Automation', url: 'https://example.com/o/2', subject: 'Postulación QA Automation — Ana Pérez', body: letter('Gamma') });
+    assert.strictEqual(a.url, li('4000000001'), 'LinkedIn url normalised');
+    assert.strictEqual(a.job_id, '4000000001');
+    assert.throws(() => jobs.addApplication({ company: 'ACME SAS', role: 'Dev', to: 'rrhh@acme.example', url: li('4000000005'), subject: 'x', body: letter('Acme') }), /already applied/);
+    assert.throws(() => jobs.addApplication({ company: 'Beta', role: 'QA', to: 'jobs@beta.example', url: li('4000000006'), subject: 'Postulación', body: letter('[Empresa]') }), /placeholder/);
+    assert.throws(() => jobs.addApplication({ company: 'Epsilon', role: 'QA', to: 'rrhh@epsilon.example', url: li('4000000004'), subject: 'Postulación QA — Ana Pérez', body: letter('Epsilon') }), /does not appear in the offer.*never guess/);
+    assert.throws(() => jobs.addApplication({ company: 'Eta', role: 'QA', url: li('4000000099'), subject: 'Postulación QA — Ana Pérez', body: letter('Eta') }), /read the offer first/);
+    assert.throws(() => jobs.addApplication({ company: 'Theta', role: 'QA', url: 'https://www.elempleo.com/co/ofertas-trabajo/qa-123', subject: 'Postulación QA — Ana Pérez', body: letter('Theta') }), /LinkedIn Jobs offer/);
+    assert.throws(() => jobs.addApplication({ company: 'Zeta', role: 'QA', url: li('4000000007'), subject: 'Postulación QA — Ana Pérez', body: letter('Zeta') }), /no longer accepts/);
+    const p = jobs.addApplication({ company: 'Gamma', role: 'QA Automation', channel: 'portal', url: li('4000000002'), subject: 'Postulación QA Automation — Ana Pérez', body: letter('Gamma') });
     assert.strictEqual(p.status, 'manual');
-    jobs.addApplication({ company: 'Delta', role: 'QA Tester', to: 'empleo@delta.example', subject: 'Postulación QA Tester — Ana Pérez', body: letter('Delta') });
+    assert.strictEqual(p.channel, 'linkedin', 'the old "portal" channel means LinkedIn now');
+    assert.throws(() => jobs.addApplication({ company: 'Gamma Dos', role: 'QA', url: li('4000000002'), subject: 'Postulación QA — Ana Pérez', body: letter('Gamma') }), /already applied/, 'same LinkedIn offer twice');
+    jobs.addApplication({ company: 'Delta', role: 'QA Tester', to: 'empleo@delta.example', url: li('4000000003'), subject: 'Postulación QA Tester — Ana Pérez', body: letter('Delta') });
 
     // Without credentials: nothing sent, everything listed to do by hand.
     const none = await jobs.sendDue({ now: new Date('2026-12-16T15:00:00Z') });
     assert.ok(none.no_smtp);
     const pend = fs.readFileSync(path.join(store.dataDir(), 'jobs', 'PENDIENTES.md'), 'utf8');
     assert.match(pend, /Gamma/); assert.match(pend, /talento@acme\.example/);
+    assert.match(pend, /Postular en LinkedIn/);
+    assert.ok(pend.includes('https://www.linkedin.com/jobs/view/4000000002/'), 'link to the offer');
 
     Object.assign(process.env, env);
     // Outside working hours (Bogotá 23:00 on a Wednesday): waits.
@@ -1061,4 +1081,117 @@ test('professional profile: old profile.md keeps working, save keeps the user\'s
   assert.strictEqual(out.derived.tone, 'directo');
   assert.strictEqual(out.derived.jobs.f_WT, '2');
   fs.rmSync(f);
+});
+
+// ---------- LinkedIn Jobs: public guest listings, any profession ----------
+test('LinkedIn Jobs: searches with the profile (keywords, city, work mode), reads each offer, finds only published emails', async () => {
+  const lj = require('../lib/linkedinjobs');
+  const prof = require('../lib/profession');
+  const card = (id, title, company, loc) => `<li><div class="base-card relative w-full hover:no-underline focus:no-underline base-card--link base-search-card base-search-card--link job-search-card" data-entity-urn="urn:li:jobPosting:${id}" data-impression-id="x" data-reference-id="y" data-tracking-id="z" data-column="1" data-row="1">
+    <a class="base-card__full-link absolute top-0 right-0 bottom-0 left-0 p-0 z-[2]" href="https://co.linkedin.com/jobs/view/${title.toLowerCase().replace(/ /g, '-')}-at-${company.toLowerCase()}-${id}?position=1&amp;pageNum=0&amp;refId=abc&amp;trackingId=def" data-tracking-control-name="public_jobs_jserp-result_search-card"><span class="sr-only">${title}</span></a>
+    <div class="search-entity-media"><img class="artdeco-entity-image" alt="${company}"></div>
+    <div class="base-search-card__info"><h3 class="base-search-card__title">
+            ${title}
+          </h3><h4 class="base-search-card__subtitle"><a class="hidden-nested-link" href="https://co.linkedin.com/company/${company.toLowerCase()}">${company}</a></h4>
+      <div class="base-search-card__metadata"><span class="job-search-card__location">${loc}</span>
+        <div class="job-posting-benefits text-sm"><icon class="job-posting-benefits__icon"></icon><span class="job-posting-benefits__text">Postulación sencilla</span></div>
+        <time class="job-search-card__listdate" datetime="2026-12-12">hace 4 días</time></div></div></div></li>`;
+  const detail = (id, title, company, body, closed = false) => `<section class="top-card-layout container-lined overflow-hidden babybear:rounded-[0px]"><div class="top-card-layout__card"><div class="top-card-layout__entity-info-container"><div class="top-card-layout__entity-info"><a href="https://co.linkedin.com/jobs/view/${id}"><h2 class="top-card-layout__title font-sans text-lg">${title}</h2></a>
+    <h4 class="top-card-layout__second-subline"><div class="topcard__flavor-row"><span class="topcard__flavor"><a class="topcard__org-name-link topcard__flavor--black-link" href="https://co.linkedin.com/company/x">
+            ${company}
+          </a></span><span class="topcard__flavor topcard__flavor--bullet">Cali, Valle del Cauca, Colombia</span></div>
+    <div class="topcard__flavor-row"><span class="posted-time-ago__text topcard__flavor--metadata">hace 4 días</span><span class="num-applicants__caption topcard__flavor--metadata topcard__flavor--bullet">Más de 25 solicitudes</span></div></h4>
+    ${closed ? '<figure class="closed-job"><figcaption class="closed-job__flavor--closed">Ya no se aceptan solicitudes</figcaption></figure>' : '<code id="applyUrl" style="display: none"><!--"https://empleos.example/apply?id=1\\u0026src=li"--></code>'}
+    </div></div></div></section>
+    <section class="description"><div class="decorated-job-posting__details"><section class="core-section-container my-3 description">
+    <div class="description__text description__text--rich"><section class="show-more-less-html" data-max-lines="5"><div class="show-more-less-html__markup show-more-less-html__markup--clamp-after-5 relative overflow-hidden">
+        ${body}
+      </div><button class="show-more-less-html__button">Mostrar más</button></section></div>
+    <ul class="description__job-criteria-list"><li class="description__job-criteria-item"><h3 class="description__job-criteria-subheader">Nivel de antigüedad</h3><span class="description__job-criteria-text description__job-criteria-text--criteria">
+            Sin experiencia
+          </span></li><li class="description__job-criteria-item"><h3 class="description__job-criteria-subheader">Tipo de empleo</h3><span class="description__job-criteria-text description__job-criteria-text--criteria">
+            Jornada completa
+          </span></li></ul></section></div></section>`;
+  const hits = [];
+  let first429 = true;
+  const srv = http.createServer((req, res) => {
+    hits.push(req.url);
+    const u = new URL(req.url, 'http://x');
+    if (u.pathname.endsWith('/seeMoreJobPostings/search')) {
+      if (first429) { first429 = false; res.writeHead(429); return res.end(); }
+      const kw = u.searchParams.get('keywords');
+      res.writeHead(200, { 'content-type': 'text/html' });
+      if (kw === 'Auxiliar de aseo') return res.end(card('4100000001', 'Auxiliar de aseo', 'Limpiar', 'Cali, Valle del Cauca, Colombia') + card('4100000002', 'Operaria de aseo', 'Brillo', 'Cali, Colombia') + card('4100000001', 'Auxiliar de aseo', 'Limpiar', 'Cali'));
+      return res.end(card('4100000002', 'Operaria de aseo', 'Brillo', 'Cali, Colombia') + card('4100000003', 'Camarera de piso', 'Hotel Sol', 'Cali, Colombia'));
+    }
+    const m = u.pathname.match(/\/jobPosting\/(\d+)$/);
+    if (m && m[1] === '4100000001') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(detail(m[1], 'Auxiliar de aseo', 'Limpiar S.A.S.', '<p><strong>Funciones:</strong></p><ul><li>Limpieza de oficinas</li><li>Manejo seguro de productos</li></ul><p>Interesados enviar hoja de vida a <a href="mailto:talento@limpiar.example">talento@limpiar.example</a>. Datos personales: privacidad@limpiar.example &amp; más.</p>')); }
+    if (m && m[1] === '4100000002') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(detail(m[1], 'Operaria de aseo', 'Brillo', '<p>Modalidad: 100% remoto (supervisión de equipos por videollamada).</p>')); }
+    if (m && m[1] === '4100000003') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(detail(m[1], 'Camarera de piso', 'Hotel Sol', '<p>Turnos rotativos.</p>', true)); }
+    res.writeHead(404); res.end();
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  process.env.LINKEDIN_JOBS_BASE = `http://127.0.0.1:${srv.address().port}`;
+  process.env.LINKEDIN_JOBS_BACKOFF_MS = '1';
+  process.env.LINKEDIN_JOBS_PAUSE_MS = '1';
+  try {
+    // URL building: the documented guest endpoint and filters.
+    delete process.env.LINKEDIN_JOBS_BASE;
+    const u = new URL(lj.searchUrl({ keywords: 'Enfermera', location: 'Medellín, Colombia', workMode: 'hybrid', days: 7 }));
+    assert.strictEqual(u.origin + u.pathname, 'https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search');
+    assert.strictEqual(u.searchParams.get('f_WT'), '3');
+    assert.strictEqual(u.searchParams.get('f_TPR'), 'r604800');
+    assert.strictEqual(u.searchParams.get('location'), 'Medellín, Colombia');
+    assert.strictEqual(new URL(lj.searchUrl({ keywords: 'x', workMode: 'any' })).searchParams.get('f_WT'), null, 'any = no filter');
+    assert.strictEqual(lj.detailUrl('123456789'), 'https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/123456789');
+    assert.strictEqual(lj.jobIdOf('https://co.linkedin.com/jobs/view/auxiliar-de-aseo-at-limpiar-4100000001?position=1'), '4100000001');
+    assert.strictEqual(lj.jobIdOf('https://www.linkedin.com/jobs/search/?currentJobId=4100000009&keywords=x'), '4100000009');
+    process.env.LINKEDIN_JOBS_BASE = `http://127.0.0.1:${srv.address().port}`;
+
+    fs.writeFileSync(path.join(home, 'profile.md'), prof.profileMarkdown({ role: 'Auxiliar de aseo', city: 'Cali', country: 'Colombia', work_mode: 'presencial', goal: 'job', job_keywords: 'Auxiliar de aseo, Camarera de piso', language: 'es' }));
+    const r = await lj.searchJobs();
+    assert.deepStrictEqual(r.keywords, ['Auxiliar de aseo', 'Camarera de piso']);
+    assert.strictEqual(r.location, 'Cali, Colombia');
+    const first = new URL(r.searches[0]);
+    assert.strictEqual(first.searchParams.get('f_WT'), '1', 'on-site in their city');
+    assert.strictEqual(first.searchParams.get('location'), 'Cali, Colombia');
+    assert.deepStrictEqual(r.offers.map((o) => o.id), ['4100000001', '4100000002', '4100000003'], 'de-duplicated across cards and keywords');
+    assert.strictEqual(r.offers[0].title, 'Auxiliar de aseo');
+    assert.strictEqual(r.offers[0].company, 'Limpiar');
+    assert.strictEqual(r.offers[0].posted_at, '2026-12-12');
+    assert.strictEqual(r.offers[0].url, 'https://www.linkedin.com/jobs/view/4100000001/');
+    assert.ok(hits.filter((h) => /search/.test(h)).length >= 3, 'a 429 is retried');
+
+    const o = await lj.readOffer(r.offers[0].url);
+    assert.strictEqual(o.title, 'Auxiliar de aseo');
+    assert.strictEqual(o.company, 'Limpiar S.A.S.');
+    assert.strictEqual(o.location, 'Cali, Valle del Cauca, Colombia');
+    assert.match(o.description, /• Limpieza de oficinas/);
+    assert.deepStrictEqual(o.emails, ['talento@limpiar.example'], 'only the application email, not privacy inboxes');
+    assert.strictEqual(o.criteria['Tipo de empleo'], 'Jornada completa');
+    assert.strictEqual(o.closed, false);
+    assert.strictEqual(o.apply_url, 'https://empleos.example/apply?id=1&src=li');
+    assert.strictEqual(lj.cachedOffer('4100000001').company, 'Limpiar S.A.S.', 'remembered for the application check');
+    assert.strictEqual((await lj.readOffer('4100000003')).closed, true);
+    assert.strictEqual(o.mode_mismatch, false);
+    const remote = await lj.readOffer('4100000002');
+    assert.strictEqual(remote.work_mode_in_text, 'remote');
+    assert.strictEqual(remote.mode_mismatch, true, 'the user wants on-site: LinkedIn\'s filter is not trusted, the text is');
+    assert.strictEqual(lj.workModeInText('Modalidad: 100% presencial en Bogotá'), 'onsite');
+    assert.strictEqual(lj.modeMismatch('onsite', 'remote'), true);
+    assert.strictEqual(lj.modeMismatch(null, 'remote'), false, 'unknown → read it yourself, not refused');
+    await assert.rejects(lj.readOffer('4100000009'), /no longer exists/);
+    await assert.rejects(lj.readOffer('https://www.elempleo.com/x'), /Not a LinkedIn job/);
+
+    // MCP tool + CLI use the same code.
+    // async: the fake LinkedIn lives in this process, a sync child would block it.
+    const { stdout } = await require('node:util').promisify(require('node:child_process').execFile)(process.execPath, [path.join(__dirname, '..', 'cli.js'), 'jobs-search', '--keywords', 'Camarera de piso', '--mode', 'remote', '--location', 'Colombia'], { env: { ...process.env, LINKEDIN_AUTOPILOT_NO_REEXEC: '1' }, encoding: 'utf8' });
+    const out = JSON.parse(stdout);
+    assert.strictEqual(new URL(out.searches[0]).searchParams.get('f_WT'), '2');
+    assert.deepStrictEqual(out.offers.map((x) => x.id), ['4100000002', '4100000003']);
+  } finally {
+    delete process.env.LINKEDIN_JOBS_BASE;
+    srv.close();
+    fs.rmSync(path.join(home, 'profile.md'), { force: true });
+  }
 });

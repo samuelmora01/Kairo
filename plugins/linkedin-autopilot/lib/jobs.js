@@ -1,15 +1,19 @@
 'use strict';
 /**
- * Job applications: Claude finds offers and writes each application; this module keeps them
- * in <data>/jobs/applications.json and sends the email ones (CV attached) a few per day,
- * in working hours, never twice to the same company. Without SMTP credentials nothing is
- * lost: the applications wait and jobs/PENDIENTES.md lists them to send by hand.
+ * Job applications for offers found on LinkedIn Jobs (lib/linkedinjobs.js): Claude reads each
+ * offer and writes a specific letter; this module keeps them in <data>/jobs/applications.json.
+ * Channel "linkedin" (the default): the user applies on LinkedIn with their own session —
+ * jobs/PENDIENTES.md lists the link and the letter. Channel "email": only when the offer's own
+ * text publishes an application address (checked against the offer that was read); those are
+ * sent with the CV attached a few per day, in working hours, never twice to the same company.
+ * Without SMTP credentials nothing is lost: they wait in PENDIENTES.md to send by hand.
  */
 const fs = require('fs');
 const path = require('path');
 const store = require('./store');
 const planner = require('./planner');
 const mailer = require('./mailer');
+const lj = require('./linkedinjobs');
 
 const FILE = 'jobs/applications.json';
 const DEFAULTS = {
@@ -39,8 +43,15 @@ const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0
 function problems(a, list, cfg, now = new Date()) {
   const out = [];
   for (const k of ['company', 'role', 'subject', 'body']) if (!String(a[k] || '').trim()) out.push(`missing ${k}`);
-  if (a.channel === 'email' && !mailer.isEmail(a.to)) out.push(`"to" must be the recruiter's email address (got ${a.to || 'nothing'})`);
-  if (a.channel === 'portal' && !/^https?:\/\//.test(a.url || '')) out.push('a portal application needs the offer url');
+  if (!lj.isLinkedInJobUrl(a.url)) out.push(`"url" must be the LinkedIn Jobs offer (https://www.linkedin.com/jobs/view/<id>/), got ${a.url || 'nothing'}`);
+  const offer = a.job_id ? lj.cachedOffer(a.job_id) : null;
+  if (a.job_id && !offer) out.push(`read the offer first (linkedin_jobs action "read", id ${a.job_id}): never apply from a search result`);
+  if (offer && offer.closed) out.push('LinkedIn says this offer no longer accepts applications');
+  if (offer && offer.mode_mismatch && !a.accept_mode) out.push(`the offer's text says "${offer.work_mode_in_text}" and the user wants ${offer.wanted_work_mode} (LinkedIn's filter is wrong here): skip it, or pass accept_mode: true if the user said yes`);
+  if (a.channel === 'email') {
+    if (!mailer.isEmail(a.to)) out.push(`"to" must be the application email published in the offer (got ${a.to || 'nothing'})`);
+    else if (offer && !(offer.emails || []).includes(String(a.to).toLowerCase())) out.push(`${a.to} does not appear in the offer's text${(offer.emails || []).length ? ` (it publishes: ${offer.emails.join(', ')})` : ' (it publishes no email: use channel "linkedin")'} — never guess addresses`);
+  } else if (a.channel !== 'linkedin') out.push(`channel must be "linkedin" or "email" (got ${a.channel})`);
   const body = String(a.body || '');
   if (body.length < 350) out.push('the letter is too short: write 120-250 words for this company');
   if (body.length > 2600) out.push('the letter is too long: keep it under ~250 words');
@@ -48,6 +59,7 @@ function problems(a, list, cfg, now = new Date()) {
   const since = now - cfg.repeat_company_days * 86400000;
   const dup = list.find((x) => x.status !== 'skipped' && x.status !== 'cancelled' && (
     (a.url && x.url && a.url === x.url) ||
+    (a.job_id && (x.job_id || lj.jobIdOf(x.url)) === a.job_id) ||
     (a.to && x.to && a.to.toLowerCase() === x.to.toLowerCase() && new Date(x.created_at) > since) ||
     (norm(a.company) && norm(a.company) === norm(x.company) && new Date(x.created_at) > since)));
   if (dup) out.push(`already applied to ${dup.company} (${dup.id}, ${dup.status}, ${String(dup.created_at).slice(0, 10)})`);
@@ -57,20 +69,23 @@ function problems(a, list, cfg, now = new Date()) {
 }
 
 /**
- * Add one application. channel "email" (sent automatically) or "portal" (the user applies
- * at url with the letter ready). Fields: company, role, url, to, subject, body, notes, match.
+ * Add one application for a LinkedIn offer that was read (linkedin_jobs read). channel "linkedin"
+ * (default: the user applies on LinkedIn with the letter ready) or "email" (to = the address the
+ * offer publishes). Fields: company, role, url, to, subject, body, notes, match.
  */
 function addApplication(a, { now = new Date() } = {}) {
   const cfg = config();
   const list = load();
-  const app = { channel: a.to ? 'email' : 'portal', ...a };
+  const channel = a.channel === 'portal' ? 'linkedin' : a.channel || (a.to ? 'email' : 'linkedin'); // "portal" = the old name
+  const job_id = lj.jobIdOf(a.job_id || a.url);
+  const app = { ...a, channel, job_id, url: job_id ? lj.jobUrl(job_id) : a.url };
   app.to = app.to ? String(app.to).trim() : undefined;
   const p = problems(app, list, cfg, now);
   if (p.length) throw new Error(`Application not added: ${p.join('; ')}.`);
   const item = {
     id: require('crypto').randomBytes(4).toString('hex'),
-    company: app.company.trim(), role: app.role.trim(), channel: app.channel, url: app.url, to: app.to,
-    subject: app.subject.trim(), body: app.body.trim(), match: app.match, notes: app.notes, source: app.source,
+    company: app.company.trim(), role: app.role.trim(), channel: app.channel, url: app.url, job_id, to: app.channel === 'email' ? app.to : undefined,
+    subject: app.subject.trim(), body: app.body.trim(), match: app.match, notes: app.notes, source: 'linkedin',
     status: app.channel === 'email' ? 'queued' : 'manual', created_at: now.toISOString(),
   };
   list.push(item);
@@ -137,7 +152,10 @@ function writePending() {
   const unsent = mailer.smtpConfig() ? [] : list.filter((x) => x.status === 'queued');
   const lines = ['# Postulaciones pendientes / Pending applications', '', '_Generado por linkedin-autopilot. Marca una como hecha con `jobs-done <id>`._', ''];
   const block = (x) => [`## ${x.company} — ${x.role} (${x.id})`, ...(x.url ? [`Oferta: ${x.url}`] : []), ...(x.to ? [`Para: ${x.to}`] : []), `Asunto: ${x.subject}`, '', '```', x.body, '```', ''];
-  if (manual.length) lines.push('### Aplicar en el portal (pega la carta)', '', ...manual.flatMap(block));
+  const onLinkedIn = manual.filter((x) => lj.isLinkedInJobUrl(x.url));
+  const older = manual.filter((x) => !lj.isLinkedInJobUrl(x.url)); // applications from before the LinkedIn-only search
+  if (onLinkedIn.length) lines.push('### Postular en LinkedIn (abre la oferta con tu sesión, pulsa Solicitar / Easy Apply y pega la carta)', '', ...onLinkedIn.flatMap(block));
+  if (older.length) lines.push('### Otras ofertas guardadas antes (aplica en su página)', '', ...older.flatMap(block));
   if (unsent.length) lines.push('### Enviar por correo (adjunta tu hoja de vida)', '', ...unsent.flatMap(block));
   if (!manual.length && !unsent.length) lines.push('Nada pendiente.');
   ensureDir();
@@ -158,7 +176,9 @@ function summary() {
   const list = load();
   const by = {};
   for (const x of list) by[x.status] = (by[x.status] || 0) + 1;
-  return { total: list.length, by_status: by, config: config(), smtp: !!mailer.smtpConfig(), recent: list.slice(-15).map(({ body, ...x }) => x) };
+  let search = null;
+  try { search = require('./profession').loadProfile().derived.jobs; } catch { /* no profile */ }
+  return { total: list.length, by_status: by, config: config(), smtp: !!mailer.smtpConfig(), linkedin_search: search, pending_file: 'jobs/PENDIENTES.md', recent: list.slice(-15).map(({ body, ...x }) => x) };
 }
 
 module.exports = { config, saveConfig, addApplication, sendDue, updateApplication, summary, writePending, load };
