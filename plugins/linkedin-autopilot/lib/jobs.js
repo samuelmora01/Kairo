@@ -110,7 +110,7 @@ async function sendDue({ now = new Date(), dry = false, force = false } = {}) {
   if (dry) return { sent: 0, would_send: { id: item.id, to: item.to, subject: item.subject, cv: path.basename(cv) }, tz };
   try {
     const r = await mailer.sendMail({ to: item.to, fromName: cfg.name, subject: item.subject, text: item.body, attachments: [{ path: cv }] }, smtp);
-    Object.assign(item, { status: 'sent', sent_at: new Date().toISOString(), server: r.server });
+    Object.assign(item, { status: 'sent', sent_at: now.toISOString(), server: r.server });
     delete item.last_error;
   } catch (e) {
     item.attempts = (item.attempts || 0) + 1;

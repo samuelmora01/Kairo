@@ -32,19 +32,16 @@ function saveProfile(p) {
   const patch = { posts_per_week: perWeek };
   if (p.timezone) patch.timezone = p.timezone;
   planner.saveSettings(patch);
-  const es = (p.language || 'es').startsWith('es');
-  const md = `# ${es ? 'Mi perfil de LinkedIn' : 'My LinkedIn profile'}
-
-- ${es ? 'Quién soy' : 'Who I am'}: ${p.role || '-'}
-- ${es ? 'Temas (pilares)' : 'Topics (pillars)'}: ${p.topics || '-'}
-- ${es ? 'Para quién escribo' : 'Audience'}: ${p.audience || '-'}
-- ${es ? 'Objetivo' : 'Goal'}: ${p.goal || (es ? 'más alcance e impresiones' : 'more reach and impressions')}
-- ${es ? 'Idioma' : 'Language'}: ${es ? 'español' : p.language || 'english'}
-- ${es ? 'Tono' : 'Tone'}: ${p.tone || (es ? 'cercano, claro y práctico' : 'friendly, clear and practical')}
-- ${es ? 'Posts por semana' : 'Posts per week'}: ${perWeek}
-- ${es ? 'Zona horaria' : 'Timezone'}: ${p.timezone || '-'}
-- approval: ${p.approval === 'autopilot' ? 'autopilot' : 'review'}
-`;
+  // The professional profile drives everything: pillars, tone, visual style and the job search.
+  const prof = require('./profession');
+  const fields = {};
+  for (const k of ['name', 'role', 'sector', 'level', 'city', 'country', 'goal', 'language', 'work_mode', 'topics', 'audience', 'tone', 'style', 'job_keywords', 'timezone']) {
+    if (p[k] !== undefined && String(p[k]).trim()) fields[k] = String(p[k]).trim().slice(0, 300);
+  }
+  fields.language = fields.language || 'es';
+  fields.per_week = perWeek;
+  fields.approval = p.approval === 'autopilot' ? 'autopilot' : 'review';
+  const md = prof.profileMarkdown(fields);
   require('fs').writeFileSync(store.file('profile.md'), md);
   const extra = {};
   if (p.gemini_key && String(p.gemini_key).trim()) extra.gemini_api_key = String(p.gemini_key).trim();
@@ -55,8 +52,28 @@ function saveProfile(p) {
     try { scheduler = require('./system').installScheduler(); } catch (e) { scheduler = { error: e.message }; }
   }
   state.done = true;
-  return { ok: true, scheduler };
+  return { ok: true, scheduler, derived: prof.deriveProfile(fields) };
 }
+
+// Placeholders from very different trades, so nobody feels the plugin is only for tech.
+const EXAMPLES = {
+  es: [
+    { role: 'Ej: arquitecta, 8 años en vivienda y remodelación', sector: 'Ej: construcción', city: 'Ej: Medellín', country: 'Ej: Colombia', topics: 'Ej: antes y después de proyectos, materiales, costos de remodelar', audience: 'Ej: familias que van a construir o remodelar' },
+    { role: 'Ej: auxiliar de aseo en hoteles y oficinas', sector: 'Ej: servicios generales', city: 'Ej: Bogotá', country: 'Ej: Colombia', topics: 'Ej: trucos de limpieza, organización, seguridad con productos', audience: 'Ej: empresas de aseo y hogares' },
+    { role: 'Ej: enfermera jefe, 5 años en urgencias', sector: 'Ej: salud', city: 'Ej: Lima', country: 'Ej: Perú', topics: 'Ej: prevención, vida real en urgencias, cuidado humano', audience: 'Ej: colegas de salud y familias' },
+    { role: 'Ej: asesor comercial de seguros', sector: 'Ej: seguros', city: 'Ej: Ciudad de México', country: 'Ej: México', topics: 'Ej: cómo elegir un seguro, objeciones, historias de clientes', audience: 'Ej: familias y pymes' },
+    { role: 'Ej: contador público para pymes', sector: 'Ej: contabilidad', city: 'Ej: Cali', country: 'Ej: Colombia', topics: 'Ej: impuestos explicados, errores que cuestan multas', audience: 'Ej: dueños de pequeños negocios' },
+    { role: 'Ej: desarrollador full stack, 3 años con React y Node', sector: 'Ej: tecnología', city: 'Ej: Madrid', country: 'Ej: España', topics: 'Ej: herramientas de IA, Git, buenas prácticas', audience: 'Ej: desarrolladores junior' },
+  ],
+  en: [
+    { role: 'e.g. architect, 8 years in housing and renovation', sector: 'e.g. construction', city: 'e.g. Austin', country: 'e.g. United States', topics: 'e.g. before/after projects, materials, renovation costs', audience: 'e.g. families planning to build or renovate' },
+    { role: 'e.g. housekeeper for hotels and offices', sector: 'e.g. facility services', city: 'e.g. Manchester', country: 'e.g. United Kingdom', topics: 'e.g. cleaning tricks, organisation, product safety', audience: 'e.g. cleaning companies and households' },
+    { role: 'e.g. ER nurse, 5 years', sector: 'e.g. healthcare', city: 'e.g. Toronto', country: 'e.g. Canada', topics: 'e.g. prevention, real life in the ER, human care', audience: 'e.g. healthcare colleagues and families' },
+    { role: 'e.g. insurance sales advisor', sector: 'e.g. insurance', city: 'e.g. Miami', country: 'e.g. United States', topics: 'e.g. choosing insurance, objections, client stories', audience: 'e.g. families and small businesses' },
+    { role: 'e.g. accountant for small businesses', sector: 'e.g. accounting', city: 'e.g. Sydney', country: 'e.g. Australia', topics: 'e.g. taxes explained, mistakes that lead to fines', audience: 'e.g. small business owners' },
+    { role: 'e.g. full stack developer, 3 years with React and Node', sector: 'e.g. technology', city: 'e.g. Berlin', country: 'e.g. Germany', topics: 'e.g. AI tools, Git, best practices', audience: 'e.g. junior developers' },
+  ],
+};
 
 function page(key) {
   return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -91,6 +108,12 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--mut)}.hide{display:non
 
 <section class="step" id="s4"><h2><span class="n">4</span><span data-t="s4"></span></h2>
 <label data-t="role"></label><input id="role" data-ph="roleph">
+<div class="row"><div><label data-t="sector"></label><input id="sector" data-ph="sectorph"></div>
+<div><label data-t="level"></label><select id="level"><option value="entry" data-t="lv1"></option><option value="mid" data-t="lv2" selected></option><option value="senior" data-t="lv3"></option><option value="lead" data-t="lv4"></option><option value="owner" data-t="lv5"></option></select></div></div>
+<div class="row"><div><label data-t="city"></label><input id="city" data-ph="cityph"></div>
+<div><label data-t="country"></label><input id="country" data-ph="countryph"></div></div>
+<div class="row"><div><label data-t="goal"></label><select id="goal"><option value="brand" data-t="g1"></option><option value="job" data-t="g2"></option><option value="clients" data-t="g3"></option></select></div>
+<div><label data-t="mode"></label><select id="work_mode"><option value="any" data-t="m0"></option><option value="remote" data-t="m2"></option><option value="onsite" data-t="m1"></option><option value="hybrid" data-t="m3"></option></select></div></div>
 <label data-t="topics"></label><input id="topics" data-ph="topicsph">
 <label data-t="audience"></label><input id="audience" data-ph="audienceph">
 <div class="row"><div><label data-t="lang"></label><select id="language"><option value="es">Español</option><option value="en">English</option><option value="pt">Português</option></select></div>
@@ -104,23 +127,28 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--mut)}.hide{display:non
 <p><code>/linkedin-autopilot:linkedin &lt;idea&gt;</code> <span data-t="ex1"></span></p><p><code>/linkedin-autopilot:jobs</code> <span data-t="ex2"></span></p></section>
 </main><script>
 const K=${JSON.stringify(key)};
+const EXS=${JSON.stringify(EXAMPLES)};const EI=Math.floor(Math.random()*EXS.es.length);const EX={es:EXS.es[EI],en:EXS.en[EI]};
 const T={es:{title:'Conecta LinkedIn en 3 minutos',sub:'Sigue los pasos en orden. Tu token se guarda solo en este ordenador.',
 s1:'Crea tu app (gratis)',s1p:'Ponle cualquier nombre. LinkedIn pide vincular una página de empresa: sirve cualquiera que administres, o crea una en 1 minuto (solo se usa para la app; tus posts salen en tu perfil personal). Sube cualquier logo y acepta.',s1b:'Crear la app',s1c:'Crear una página',
 s2:'Activa 2 productos',s2p:'En tu app, pestaña Products, pulsa "Request access" en estos dos (se aprueban al instante):',s2b:'Abrir mis apps',
 s3:'Genera tu token y pégalo aquí',s3p:'Elige tu app, marca estos 4 permisos, pulsa "Request access token", acepta y copia el token:',s3b:'Abrir el generador de tokens',s3l:'Token de acceso',s3c:'Conectar',
-s4:'Tu perfil (30 segundos)',role:'¿A qué te dedicas?',roleph:'Ej: desarrollador full stack, 3 años con React y Node',topics:'¿De qué vas a hablar? (2-4 temas)',topicsph:'Ej: herramientas de IA, Git, buenas prácticas, carrera tech',audience:'¿Quién quieres que te lea?',audienceph:'Ej: desarrolladores junior y estudiantes',
+s4:'Tu perfil profesional (1 minuto)',role:'¿Cuál es tu profesión u oficio?',roleph:EX.es.role,sector:'Sector',sectorph:EX.es.sector,level:'Nivel de experiencia',lv1:'Junior / sin experiencia',lv2:'Intermedio',lv3:'Senior',lv4:'Líder / gerente',lv5:'Independiente / dueño de negocio',
+city:'Ciudad',cityph:EX.es.city,country:'País',countryph:EX.es.country,goal:'Tu objetivo en LinkedIn',g1:'Marca personal (que me conozcan)',g2:'Conseguir empleo',g3:'Conseguir clientes',mode:'Modalidad de trabajo que buscas',m0:'Cualquiera',m1:'Presencial en mi ciudad',m2:'Remoto',m3:'Híbrido',
+topics:'¿De qué vas a hablar? (opcional: si lo dejas vacío lo elegimos según tu oficio)',topicsph:EX.es.topics,audience:'¿Quién quieres que te lea? (opcional)',audienceph:EX.es.audience,
 lang:'Idioma de los posts',perweek:'Posts por semana',approval:'Antes de publicar',review:'Enséñamelos y yo apruebo',auto:'Publica solo (piloto automático)',tz:'Zona horaria',autopub:'Publicar los posts programados automáticamente (el ordenador debe estar encendido)',
 gem:'Imágenes con IA gratis (opcional)',gemp:'Crea una cuenta gratis de Cloudflare y un token con la plantilla "Workers AI": el plugin genera la ilustración de cada post gratis (cupo diario). El Account ID sale en tu panel de Cloudflare.',cf1:'1. Crear cuenta gratis',cf2:'2. Crear token (plantilla Workers AI)',save:'Guardar y terminar',
-fin:'¡Listo!',finp:'Vuelve a Claude y prueba:',ex1:'una idea → post listo para publicar',ex2:'busca empleo y envía tu hoja de vida',
+fin:'¡Listo!',finp:'Vuelve a Claude y prueba:',ex1:'una idea → post listo para publicar',ex2:'busca empleo en LinkedIn con cartas específicas',
 conn:'Conectado como ',saving:'Guardando…',saved:'Guardado',needtok:'Primero conecta tu token (paso 3).',checking:'Comprobando…'},
 en:{title:'Connect LinkedIn in 3 minutes',sub:'Follow the steps in order. Your token is saved only on this computer.',
 s1:'Create your app (free)',s1p:'Any name. LinkedIn asks you to link a Company Page: any page you admin works, or create one in a minute (only used for the app; posts go to your personal profile). Upload any logo and accept.',s1b:'Create the app',s1c:'Create a page',
 s2:'Add 2 products',s2p:'In your app, Products tab, click "Request access" on these two (approved instantly):',s2b:'Open my apps',
 s3:'Generate your token and paste it here',s3p:'Pick your app, tick these 4 scopes, click "Request access token", approve and copy the token:',s3b:'Open the token generator',s3l:'Access token',s3c:'Connect',
-s4:'Your profile (30 seconds)',role:'What do you do?',roleph:'e.g. full stack developer, 3 years with React and Node',topics:'What will you post about? (2-4 topics)',topicsph:'e.g. AI tools, Git, best practices, tech careers',audience:'Who should read you?',audienceph:'e.g. junior developers and students',
+s4:'Your professional profile (1 minute)',role:'What is your profession or trade?',roleph:EX.en.role,sector:'Sector',sectorph:EX.en.sector,level:'Experience level',lv1:'Entry level',lv2:'Mid level',lv3:'Senior',lv4:'Lead / manager',lv5:'Self-employed / business owner',
+city:'City',cityph:EX.en.city,country:'Country',countryph:EX.en.country,goal:'Your goal on LinkedIn',g1:'Personal brand (get known)',g2:'Get a job',g3:'Get clients',mode:'Work mode you want',m0:'Any',m1:'On-site in my city',m2:'Remote',m3:'Hybrid',
+topics:'What will you post about? (optional: leave it empty and we pick it from your trade)',topicsph:EX.en.topics,audience:'Who should read you? (optional)',audienceph:EX.en.audience,
 lang:'Post language',perweek:'Posts per week',approval:'Before publishing',review:'Show me, I approve',auto:'Publish on its own (autopilot)',tz:'Timezone',autopub:'Publish scheduled posts automatically (computer must be on)',
-gem:'Free AI pictures (optional)',gemp:'Create a free Cloudflare account and a token with the "Workers AI" template: the plugin draws each post\'s illustration for free (daily allowance). The Account ID is on your Cloudflare dashboard.',cf1:'1. Create a free account',cf2:'2. Create a token (Workers AI template)',save:'Save and finish',
-fin:'Done!',finp:'Go back to Claude and try:',ex1:'an idea → a post ready to publish',ex2:'job hunt: finds offers and sends your CV',
+gem:'Free AI pictures (optional)',gemp:'Create a free Cloudflare account and a token with the "Workers AI" template: the plugin draws each post’s illustration for free (daily allowance). The Account ID is on your Cloudflare dashboard.',cf1:'1. Create a free account',cf2:'2. Create a token (Workers AI template)',save:'Save and finish',
+fin:'Done!',finp:'Go back to Claude and try:',ex1:'an idea → a post ready to publish',ex2:'job hunt on LinkedIn with tailored letters',
 conn:'Connected as ',saving:'Saving…',saved:'Saved',needtok:'Connect your token first (step 3).',checking:'Checking…'}};
 const L=(navigator.language||'es').startsWith('es')?'es':'en';const t=T[L];
 document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=t[e.dataset.ph]);
@@ -131,7 +159,7 @@ document.getElementById('connect').onclick=async()=>{const m=document.getElement
 try{const r=await api('/api/token',{token:document.getElementById('token').value});m.className='msg ok';m.textContent='✔ '+t.conn+r.name;connected=true;document.getElementById('token').value='';
 ['s1','s2','s3'].forEach(i=>document.getElementById(i).classList.add('done'));document.getElementById('s4').scrollIntoView({behavior:'smooth'})}catch(e){m.className='msg bad';m.textContent='✖ '+e.message}};
 document.getElementById('save').onclick=async()=>{const m=document.getElementById('savemsg');if(!connected){m.className='msg bad';m.textContent=t.needtok;return}m.className='msg';m.textContent=t.saving;
-const v=id=>document.getElementById(id).value;try{await api('/api/profile',{role:v('role'),topics:v('topics'),audience:v('audience'),language:v('language'),per_week:v('per_week'),approval:v('approval'),timezone:v('timezone'),auto_publish:document.getElementById('auto_publish').checked});
+const v=id=>document.getElementById(id).value;try{await api('/api/profile',{role:v('role'),sector:v('sector'),level:v('level'),city:v('city'),country:v('country'),goal:v('goal'),work_mode:v('work_mode'),topics:v('topics'),audience:v('audience'),language:v('language'),per_week:v('per_week'),approval:v('approval'),timezone:v('timezone'),auto_publish:document.getElementById('auto_publish').checked});
 m.className='msg ok';m.textContent='✔ '+t.saved;document.getElementById('s4').classList.add('done');const f=document.getElementById('fin');f.classList.remove('hide');f.scrollIntoView({behavior:'smooth'})}catch(e){m.className='msg bad';m.textContent='✖ '+e.message}};
 </script></body></html>`;
 }

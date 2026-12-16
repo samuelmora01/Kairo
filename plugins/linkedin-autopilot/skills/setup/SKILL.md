@@ -12,14 +12,18 @@ First call `linkedin_status`. If it is already connected with >7 days left, skip
 
 ## The easy way (default): the setup page
 1. Call `linkedin_setup`. It opens a page in their browser (give them the URL too, in case it did not open) that walks them through everything in ~3 minutes:
-   create the free app → add 2 products → generate a token with LinkedIn's token generator and paste it there (it is checked at once and shows "Connected as …") → a 30-second profile (role, topics, audience, language, posts per week, approval mode, timezone detected) → automatic publishing → optional AI-image key.
+   create the free app → add 2 products → generate a token with LinkedIn's token generator and paste it there (it is checked at once and shows "Connected as …") → a 1-minute **professional profile** (profession or trade — any: developer, cleaner, architect, nurse, salesperson, accountant… —, sector, experience level, city, country, goal: personal brand / get a job / get clients, work mode wanted: remote / on-site / hybrid, language, optional topics and audience, posts per week, approval mode, timezone detected) → automatic publishing → optional AI-image key.
 2. Tell them in one short message: "Follow the page; tell me when it says ¡Listo!/Done". If they get stuck, help with the step they are on (LinkedIn requires a Company Page to create the app: any page they admin works, or they create one in a minute — posts still go to their personal profile).
-3. When they say done: `linkedin_status` (its `setup_page` says whether the page finished) → confirm their name, then offer to write their first post right away (`/linkedin-autopilot:linkedin`).
+3. When they say done: `linkedin_status` (its `setup_page` says whether the page finished) → confirm their name. Then `linkedin_profile` (get) and tell them in 3 short lines what the plugin derived from their trade: the content pillars, the tone and the design style (and, if their goal is a job, the LinkedIn Jobs search: keywords, location, work mode). They can correct any of it with one sentence → `linkedin_profile` action `save`.
+4. Offer to write their first post right away (`/linkedin-autopilot:linkedin`).
 
 ## If the page cannot be used (remote machine, no browser)
 - Token: LinkedIn's OAuth Token Generator (https://www.linkedin.com/developers/tools/oauth/token-generator), scopes `openid profile email w_member_social`, then in their own terminal `node <plugin>/cli.js auth --token` and paste it there.
 - Or the classic OAuth: redirect URL `http://localhost:8765/callback` in the app's Auth tab, Client ID/Secret in the plugin options (`/plugin configure linkedin-autopilot@linkedin-autopilot`; in VS Code `/plugins` → Configure options), then the user runs `linkedin-autopilot auth` in a terminal.
-- Then ask the profile questions in one short message and save them to the data folder's `profile.md`, and the timezone with `linkedin_settings`.
+- Then ask the profile questions in one short message (profession or trade, sector, experience level, city and country, goal — brand / job / clients —, work mode, language) and save them with `linkedin_profile` action `save` (it writes `profile.md` with the derived pillars, tone, style and job keywords), and the timezone with `linkedin_settings`.
+
+## The professional profile is the centre
+Everything adapts to the user's trade: a nurse, a cleaner, an architect, a salesperson or a developer get different pillars, content ideas, proof, design style and job searches. Never assume tech. Examples by trade (use them, in the user's language, when you need to illustrate): *arquitecta* → before/after of projects, process, materials and costs; *auxiliar de aseo* → practical cleaning and organisation tips, reliability, safety with products, achievements; *enfermera* → verified prevention tips, the real shift, human care; *vendedor* → objections, client stories, results; *contador* → taxes explained with the official source; *desarrollador* → tested commands and cheat-sheets.
 
 The token lasts **60 days** (LinkedIn gives self-serve apps no refresh token): renewing = run the setup page again and paste a new token (1 minute). The plugin warns 7 days before.
 

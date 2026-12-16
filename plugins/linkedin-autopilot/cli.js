@@ -38,6 +38,7 @@ Usage:
   linkedin-autopilot design spec.json [--out img]   Full AI infographic in your style, proofread (falls back to the exact-text design)
   linkedin-autopilot poster spec.json [--out img]   AI picture + exact headline on it ({ image_prompt, title, subtitle, kicker, footer })
   linkedin-autopilot render-html design.html [--out x.png] [--scale 2]   Draw an HTML design (design kit + fonts) to a 1080×1620 PNG with Chrome. Free, no key
+  linkedin-autopilot profile [set --role "…" --city … --country … --work-mode remote|onsite|hybrid --goal brand|job|clients]   Professional profile + what is derived from it
   linkedin-autopilot jobs | jobs-config --cv <file> --name "Ana Pérez" [--daily-limit 5] [--hours 08:00-18:00]
   linkedin-autopilot jobs-add <applications.json> | jobs-send [--dry] | jobs-done <id> [--status applied|interview|rejected]
   linkedin-autopilot smtp-test [--to me@x.com]   Job applications by email (SMTP_USER / SMTP_PASSWORD, Gmail: app password)
@@ -188,6 +189,15 @@ async function main() {
     case 'render-html': {
       const file = path.resolve(args._[1]);
       return print(require('./lib/htmldesign').renderHtml({ file, output: args.out ? path.resolve(args.out) : file.replace(/\.html?$/i, '.png'), scale: Number(args.scale) || 1 }));
+    }
+    case 'profile': {
+      const prof = require('./lib/profession');
+      if (args._[1] === 'set') {
+        const patch = {};
+        for (const k of ['name', 'role', 'sector', 'level', 'city', 'country', 'goal', 'language', 'work-mode', 'topics', 'audience', 'tone', 'style', 'job-keywords']) if (args[k] !== undefined) patch[k.replace('-', '_')] = String(args[k]);
+        return print(prof.saveProfile(patch));
+      }
+      return print(prof.loadProfile());
     }
     case 'jobs':
       return print(require('./lib/jobs').summary());

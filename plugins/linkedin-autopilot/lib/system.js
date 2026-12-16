@@ -124,7 +124,7 @@ async function doctor() {
   const failed = q.filter((x) => x.status === 'failed');
   ok('No failed posts', failed.length === 0, failed.map((f) => `${f.id}: ${f.last_error}`).join(' | ') || 'ok');
   const profile = fs.existsSync(store.file('profile.md'));
-  ok('Content profile', profile, profile ? store.file('profile.md') : 'missing — run /linkedin-autopilot:linkedin step 5');
+  ok('Content profile', profile, profile ? store.file('profile.md') : 'missing — run /linkedin-autopilot:linkedin (the setup page asks your profession, city and goal)');
   return { healthy: checks.every((c) => c.ok), checks, platform: `${os.platform()} ${os.release()}` };
 }
 

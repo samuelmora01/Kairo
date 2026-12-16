@@ -402,7 +402,7 @@ test('MCP server speaks JSON-RPC over stdio', async () => {
   const byId = Object.fromEntries(out.map((m) => [m.id, m]));
   assert.strictEqual(byId[1].result.serverInfo.name, 'linkedin-autopilot');
   const names = byId[2].result.tools.map((t) => t.name);
-  for (const n of ['linkedin_setup', 'linkedin_import_analytics', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_settings', 'linkedin_insights', 'linkedin_fetch_metrics', 'linkedin_render_design', 'linkedin_job_application', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
+  for (const n of ['linkedin_setup', 'linkedin_profile', 'linkedin_import_analytics', 'linkedin_init_cloud', 'linkedin_import_training', 'linkedin_learn', 'linkedin_add_past_post', 'linkedin_make_carousel', 'linkedin_settings', 'linkedin_insights', 'linkedin_fetch_metrics', 'linkedin_render_design', 'linkedin_job_application', 'linkedin_doctor', 'linkedin_import_archive', 'linkedin_install_scheduler']) assert.ok(names.includes(n), n);
   assert.ok(JSON.stringify(byId[2].result.tools).length < 20000, 'tool list stays small: it is loaded in every session');
   assert.ok(byId[2].result.tools.every((t) => t.inputSchema && t.inputSchema.type === 'object'));
   assert.match(byId[3].result.content[0].text, /"score"/);
@@ -763,9 +763,20 @@ test('setup page: locked by its key, connects the token, saves the profile in on
     const ok = await (await post('token', { token: 'Bearer AQ' + 'x'.repeat(40) })).json();
     assert.strictEqual(ok.name, 'Test User');
     assert.strictEqual(store.readJson('credentials.json').access_token, 'AQ' + 'x'.repeat(40), 'Bearer prefix removed');
+    assert.doesNotThrow(() => new Function(html.match(/<script>([\s\S]*)<\/script>/)[1]), 'the page script is valid JavaScript');
+    assert.match(html, /arquitect/i, 'examples from several trades, not only tech');
+    assert.match(html, /aseo/i);
     const saved = await (await post('profile', { role: 'Dev', topics: 'IA, Git', language: 'es', per_week: '2', approval: 'review', timezone: 'America/Bogota', auto_publish: false, gemini_key: 'gem-123' })).json();
     assert.ok(saved.ok);
     assert.match(fs.readFileSync(path.join(home, 'profile.md'), 'utf8'), /IA, Git/);
+    const nurse = await (await post('profile', { role: 'Enfermera jefe de urgencias', sector: 'salud', level: 'senior', city: 'Medellín', country: 'Colombia', goal: 'job', work_mode: 'onsite', language: 'es', per_week: '2', approval: 'review', timezone: 'America/Bogota', auto_publish: false })).json();
+    assert.strictEqual(nurse.derived.family, 'health');
+    assert.strictEqual(nurse.derived.jobs.location, 'Medellín, Colombia');
+    const md = fs.readFileSync(path.join(home, 'profile.md'), 'utf8');
+    assert.match(md, /Profesión u oficio: Enfermera jefe de urgencias/);
+    assert.match(md, /Modalidad de trabajo: presencial/);
+    assert.match(md, /Objetivo: conseguir empleo/);
+    assert.match(md, /Estilo visual: clean-pro/);
     assert.strictEqual(planner.settings().timezone, 'America/Bogota');
     assert.strictEqual(planner.settings().posts_per_week, 2);
     assert.strictEqual(store.readJson('credentials.json').gemini_api_key, 'gem-123');
@@ -948,14 +959,81 @@ test('job applications: checked, sent by SMTP with the CV attached, one at a tim
     assert.match(got[0], /Content-Type: application\/pdf/);
     assert.ok(got[0].includes(Buffer.from('%PDF-1.4 fake cv').toString('base64')), 'CV attached');
     // Right after: spacing between emails.
-    assert.match((await jobs.sendDue({ now: new Date(Date.now() + 60000) })).waiting || '', /spacing/);
+    assert.match((await jobs.sendDue({ now: new Date(wed10.getTime() + 60000) })).waiting || '', /spacing/);
     // A wrong password stops everything and keeps the application queued.
     process.env.SMTP_PASSWORD = 'wrong-password-123';
-    const bad = await jobs.sendDue({ now: new Date(Date.now() + 3600000), force: true });
+    const bad = await jobs.sendDue({ now: new Date(wed10.getTime() + 3600000), force: true });
     assert.ok(bad.auth_failed, JSON.stringify(bad));
     assert.strictEqual(jobs.load().find((x) => x.company === 'Delta').status, 'queued');
   } finally {
     for (const k of Object.keys(env)) delete process.env[k];
     smtp.close();
   }
+});
+
+// ---------- professional profile: any trade, not only tech ----------
+test('professional profile: trade family → pillars, tone, design style and LinkedIn Jobs search', () => {
+  const prof = require('../lib/profession');
+  const cases = {
+    'Arquitecta, 8 años en vivienda': ['architecture', 'elegant'],
+    'auxiliar de aseo en hoteles': ['cleaning', 'warm'],
+    'Housekeeper': ['cleaning', 'warm'],
+    'Enfermera jefe UCI': ['health', 'clean-pro'],
+    'Vendedor de seguros': ['sales', 'warm'],
+    'Contador público': ['finance', 'clean-pro'],
+    'desarrollador full stack, 3 años con React y Node': ['tech', 'neon-tech'],
+    'Electricista industrial': ['trades', 'photo'],
+    'Maestro de obra': ['architecture', 'elegant'],
+    'Profesora de primaria': ['education', 'warm'],
+    'Chef de cocina': ['hospitality', 'photo'],
+    'Conductor de camión': ['logistics', 'clean-pro'],
+    'Jardinero': ['general', 'clean-pro'],
+  };
+  for (const [role, [family, style]] of Object.entries(cases)) {
+    const d = prof.deriveProfile({ role });
+    assert.strictEqual(d.family, family, role);
+    assert.strictEqual(d.style, style, role);
+    assert.ok(d.pillars.length >= 3 && d.content_ideas.length >= 3, role);
+  }
+  const clean = prof.deriveProfile({ role: 'Auxiliar de aseo', city: 'Cali', country: 'Colombia', work_mode: 'presencial', goal: 'conseguir empleo' });
+  assert.deepStrictEqual(clean.jobs.keywords, ['Auxiliar de aseo']);
+  assert.strictEqual(clean.jobs.f_WT, '1');
+  assert.strictEqual(clean.jobs.location, 'Cali, Colombia');
+  assert.ok(!clean.tech);
+  assert.ok(!/comando|terminal|command/i.test(clean.content_ideas.join(' ') + clean.pillars.join(' ')), 'no tech ideas for a cleaner');
+  assert.ok(clean.pillars.some((x) => /oportunidades/.test(x)), 'goal "job" adds a pillar');
+  const remote = prof.deriveProfile({ role: 'Contador', city: 'Cali', country: 'Colombia', work_mode: 'remoto', language: 'en' });
+  assert.strictEqual(remote.jobs.f_WT, '2');
+  assert.strictEqual(remote.jobs.location, 'Colombia', 'remote: search the whole country');
+  assert.strictEqual(remote.language, 'en');
+  assert.strictEqual(prof.deriveProfile({ role: 'Contador', work_mode: 'híbrido', style: 'cálido' }).jobs.f_WT, '3');
+  assert.strictEqual(prof.deriveProfile({ role: 'Contador', style: 'cálido' }).style, 'warm', 'explicit style wins');
+  assert.deepStrictEqual(prof.deriveProfile({ role: 'Contador', job_keywords: 'auxiliar contable, analista de costos' }).jobs.keywords, ['auxiliar contable', 'analista de costos']);
+});
+
+test('professional profile: old profile.md keeps working, save keeps the user\'s notes', () => {
+  const prof = require('../lib/profession');
+  const f = path.join(home, 'profile.md');
+  fs.writeFileSync(f, '# Mi perfil de LinkedIn\n\n- Quién soy: desarrollador full stack\n- Temas (pilares): IA, Git\n- Para quién escribo: juniors\n- Objetivo: más alcance e impresiones\n- Idioma: español\n- Tono: cercano\n- Posts por semana: 2\n- Zona horaria: America/Bogota\n- approval: autopilot\n- Mascota: Lola\n');
+  const old = prof.loadProfile();
+  assert.strictEqual(old.fields.role, 'desarrollador full stack');
+  assert.strictEqual(old.derived.family, 'tech');
+  assert.deepStrictEqual(old.derived.pillars, ['IA', 'Git']);
+  assert.strictEqual(old.derived.goal, 'brand');
+  assert.strictEqual(old.derived.tone, 'cercano');
+  const saved = prof.saveProfile({ city: 'Bogotá', country: 'Colombia', work_mode: 'remote' });
+  const md = fs.readFileSync(f, 'utf8');
+  assert.match(md, /Profesión u oficio: desarrollador full stack/);
+  assert.match(md, /Temas \(pilares\): IA, Git/);
+  assert.match(md, /approval: autopilot/, 'approval mode kept');
+  assert.match(md, /Mascota: Lola/, 'unknown lines kept');
+  assert.strictEqual(saved.derived.jobs.location, 'Colombia');
+  prof.saveProfile({ tone: 'directo' });
+  const again = fs.readFileSync(f, 'utf8');
+  assert.strictEqual(again.match(/Familia de oficio/g).length, 1, 'derived part rewritten, not duplicated');
+  assert.strictEqual(again.match(/Mascota: Lola/g).length, 1);
+  const out = JSON.parse(execFileSync(process.execPath, [path.join(__dirname, '..', 'cli.js'), 'profile'], { env: process.env, encoding: 'utf8' }));
+  assert.strictEqual(out.derived.tone, 'directo');
+  assert.strictEqual(out.derived.jobs.f_WT, '2');
+  fs.rmSync(f);
 });

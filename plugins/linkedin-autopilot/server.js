@@ -216,6 +216,17 @@ const tools = [
     },
   },
   {
+    name: 'linkedin_profile',
+    description: 'The user\'s professional profile (profile.md), the centre of the plugin: profession or trade (any: developer, cleaner, architect, nurse, salesperson, accountant…), sector, experience level, city, country, goal (brand | job | clients), language, work mode (remote | onsite | hybrid | any). get → the fields plus what is derived from them: profession family, content pillars, tone, visual design style (neon-tech, clean-pro, warm, elegant, photo), content ideas for that trade, what counts as verifiable proof, and the LinkedIn Jobs search (keywords, location, f_WT). Call it before writing posts or searching jobs. save → update some fields (the rest is kept) and rewrite profile.md.',
+    inputSchema: obj({ action: { type: 'string', enum: ['get', 'save'] }, name: { type: 'string' }, role: { type: 'string', description: 'Profession or trade, e.g. "enfermera jefe de urgencias", "auxiliar de aseo", "arquitecta"' }, sector: { type: 'string' }, level: { type: 'string', description: 'entry | mid | senior | lead | owner (or words)' }, city: { type: 'string' }, country: { type: 'string' }, goal: { type: 'string', description: 'brand | job | clients' }, language: { type: 'string' }, work_mode: { type: 'string', description: 'remote | onsite | hybrid | any' }, topics: { type: 'string', description: 'Content pillars, comma separated (empty = derived from the trade)' }, audience: { type: 'string' }, tone: { type: 'string' }, style: { type: 'string', description: 'Design style: neon-tech | clean-pro | warm | elegant | photo (empty = derived)' }, job_keywords: { type: 'string', description: 'Comma separated LinkedIn Jobs search terms (empty = the profession)' }, per_week: { type: 'number' }, timezone: { type: 'string' }, approval: { type: 'string', enum: ['review', 'veto', 'autopilot'] } }),
+    handler: async ({ action = 'get', ...fields }) => {
+      const prof = require('./lib/profession');
+      if (action === 'save') return prof.saveProfile(fields);
+      const r = prof.loadProfile();
+      return r.exists ? r : { ...r, hint: 'No profile yet: run the setup page (linkedin_setup) or ask the profile questions and save them with action "save".' };
+    },
+  },
+  {
     name: 'linkedin_render_design',
     description: 'Draw a 1080×1620 HTML design (body fragment on the design kit, or a full document) to PNG with headless Chrome. kit: true returns the kit CSS. Look at the PNG and fix warnings before using it.',
     inputSchema: obj({ html: { type: 'string', description: 'Body fragment (gets the kit) or a full HTML document' }, file: { type: 'string', description: 'Or an absolute path to an .html file' }, output: { type: 'string', description: 'Absolute path of the PNG' }, scale: { type: 'number', description: '1 (1080×1620, default) or 2 for a sharper 2160×3240' }, kit: { type: 'boolean', description: 'Only return the design kit CSS, to see the classes' } }),
