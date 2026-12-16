@@ -13,7 +13,7 @@ const CHECK_MODEL = 'gemini-2.5-flash';
 
 const LAYOUTS = {
   steps: 'A numbered vertical list of steps on the right or centre: each step is a rounded dark card with a numbered circle, a colourful 3D-style icon, a bold title and one short line. A big headline block on top.',
-  grid: 'A grid of rounded dark cards (2 columns), each with a colourful 3D-style icon, a bold title and one short line (commands in a monospace pill). A big headline block on top.',
+  grid: 'A grid of rounded dark cards (2 columns), each with a colourful 3D-style icon, a bold title and one short line (commands, if any, in a monospace pill). A big headline block on top.',
   versus: 'A split comparison: left panel (red cross badge, the "before"/wrong side, a messy illustrated scene) VS right panel (green check badge, the "after"/right side, a clean organised scene), a glowing lightning "VS" between them. Headline on top.',
   poster: 'One big striking illustrated scene with the headline huge on top and the subtitle under it; few words, maximum impact.',
 };
@@ -24,12 +24,29 @@ const DEFAULT_BRAND = {
   palette: 'dark navy base with neon accents (vary the accent colours per post: purple/orange, cyan/green, magenta/yellow…)',
 };
 
+// The AI look follows the profile's design style (lib/profession.js) when brand.json does not set one.
+const AI_STYLES = {
+  'clean-pro': { style: 'Premium professional infographic for LinkedIn, clean and trustworthy: light background, navy text, one calm blue accent, white rounded cards with soft shadows, simple flat icons, a huge bold headline where one key word is highlighted, a clear call-to-action sticker. Lots of white space, very readable on a phone. Spanish typography with correct accents.', palette: 'white and light grey base, navy text, blue accent (vary a second accent per post: teal, orange, green…)' },
+  warm: { style: 'Warm and friendly infographic for LinkedIn: cream paper background, terracotta, olive and mustard accents, rounded cards, friendly hand-drawn style icons and illustrations, a huge bold headline where one key word is highlighted, a few hand-lettered notes, a clear call-to-action sticker. Close and human, very readable on a phone. Spanish typography with correct accents.', palette: 'cream base with terracotta, olive and mustard accents' },
+  elegant: { style: 'Elegant premium infographic for LinkedIn: black background, ivory text and gold accents, refined serif headlines, thin gold lines and a frame, minimal line icons, generous spacing, a discreet call-to-action. Sophisticated, very readable on a phone. Spanish typography with correct accents.', palette: 'black and ivory with gold accents' },
+  photo: { style: 'Infographic for LinkedIn built around a realistic photographic scene of the professional at work (no real person\'s face), dark gradient over the lower part with the text on top, bold headline, translucent cards, a clear call-to-action sticker. Very readable on a phone. Spanish typography with correct accents.', palette: 'natural photo colours with a yellow accent' },
+};
+
+function profileStyle() {
+  try {
+    const p = require('./profession').loadProfile();
+    return p.exists && p.derived.family !== 'general' ? p.derived.style : null;
+  } catch { return null; }
+}
+
 function hash(s) { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return h; }
 
 function brandDir() { return path.join(store.dataDir(), 'brand'); }
 
 function loadBrand() {
-  const b = { ...DEFAULT_BRAND, ...(store.readJson('brand/brand.json', {}) || {}) };
+  const own = store.readJson('brand/brand.json', {}) || {};
+  const st = own.style ? null : AI_STYLES[profileStyle()];
+  const b = { ...DEFAULT_BRAND, ...(st || {}), ...own };
   const dir = brandDir();
   const refs = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).sort() : [];
   b.mascot_image = refs.find((f) => /^mascot/i.test(f)) ? path.join(dir, refs.find((f) => /^mascot/i.test(f))) : null;

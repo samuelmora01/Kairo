@@ -1,0 +1,28 @@
+/* warm — friendly and close: cream paper, terracotta and olive, rounded shapes, hand notes.
+   For services, cleaning, education, sales, small businesses… Loaded after base.css. */
+:root{
+  --bg:#fbf4ea;--card:#fffaf3;--line:#ecd8c2;--fg:#3b2418;--mut:#7d6556;
+  --pur:#c8553d;--org:#e07a3f;--cya:#4f7d5c;--grn:#5f8f4e;--pnk:#d46a7e;--red:#c0392b;--yel:#e7a93c;
+  --hl1:#c8553d;--hl2:#e07a3f;--hl3:#e7a93c;
+  --glow1:rgba(224,122,63,.16);--glow2:rgba(79,125,92,.12);--glow3:rgba(231,169,60,.14);
+}
+body{background:var(--bg);color:var(--fg)}
+.grid{background-image:radial-gradient(rgba(59,36,24,.10) 1.4px,transparent 1.6px);background-size:28px 28px}
+.note,.note.r,.note2{color:var(--pur)}
+h1 .a{color:var(--fg)}
+h1 .b{filter:none}
+h1 .c{color:#fff;background:var(--cya);box-shadow:0 8px 0 rgba(59,36,24,.12)}
+.sub{color:var(--mut)}.sub b{color:var(--pur)}
+.card{background:var(--card);border:2px solid var(--line);border-radius:28px;box-shadow:0 6px 0 rgba(59,36,24,.06)}
+.ic{border-radius:50%;box-shadow:none}
+.num{background:var(--pur);color:#fff;box-shadow:none}
+.t{color:var(--fg)}.d{color:var(--mut)}
+.cmd{font-family:Inter;color:var(--fg);background:#f6e6d4;border-color:var(--line);white-space:normal}
+.vs .side{background:var(--card);border-color:#e8b4a8}.vs .side.good{border-color:#b7d1a8}
+.vs .mid{color:var(--pur);text-shadow:none}
+.tag.bad{background:#f8ddd6;color:#a23a24}.tag.good{background:#e1eed7;color:#3e6b2f}
+.callout{color:var(--fg)}.callout span{background:linear-gradient(transparent 60%,rgba(231,169,60,.5) 60%)}
+.q{background:var(--card);border:2px solid var(--line);border-radius:28px;color:var(--fg)}
+.q svg{stroke:var(--pur)}
+.sticker{color:#fff;background:var(--pur);box-shadow:0 8px 0 rgba(59,36,24,.15)}
+.author{color:var(--mut)}.author b{color:var(--fg)}

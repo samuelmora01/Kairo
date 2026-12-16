@@ -1,0 +1,35 @@
+/* elegant — black, ivory and gold, fine serif typography, thin lines.
+   For architecture, interior design, law, creative studios, premium services… Loaded after base.css. */
+:root{
+  --bg:#0f0e0c;--card:rgba(255,250,240,.04);--line:rgba(201,168,106,.45);--fg:#f4efe6;--mut:#b9ae9c;
+  --pur:#c9a86a;--org:#d9b779;--cya:#e6d3a8;--grn:#a8b98a;--pnk:#d6a5a0;--red:#c47a6e;--yel:#e6c27a;
+  --hl1:#e6d3a8;--hl2:#c9a86a;--hl3:#a8844a;
+  --glow1:rgba(201,168,106,.10);--glow2:rgba(255,250,240,.04);--glow3:rgba(201,168,106,.06);
+  --serif:Georgia,'DejaVu Serif','Liberation Serif','Times New Roman',serif;
+}
+body{background:var(--bg);color:var(--fg)}
+.grid{display:none}
+body::before{content:"";position:absolute;inset:28px;border:1px solid var(--line);pointer-events:none;z-index:2}
+.note,.note.r,.note2{font-family:var(--serif);font-style:italic;color:var(--pur);transform:none;font-size:24px}
+h1{font-family:var(--serif);font-weight:400;text-transform:none;letter-spacing:0;line-height:1.02}
+h1 .a{font-size:58px;color:var(--mut);font-style:italic}
+h1 .b{font-size:132px;filter:none;letter-spacing:-1px}
+h1 .c{font-family:Inter;font-weight:600;text-transform:uppercase;letter-spacing:6px;font-size:26px;color:var(--pur);background:none;box-shadow:none;transform:none;border-top:1px solid var(--line);border-bottom:1px solid var(--line);border-radius:0;padding:12px 24px;margin-top:18px}
+.sub{color:var(--mut);font-weight:400}.sub b{color:var(--pur);font-weight:600}
+.card{background:var(--card);border:1px solid var(--line);border-radius:4px;box-shadow:none}
+.ic{border-radius:50%;box-shadow:none;border:1px solid var(--line);background:none!important}
+.ic svg{stroke:var(--pur)}
+.num{font-family:var(--serif);font-weight:400;background:none;border:1px solid var(--pur);color:var(--pur);box-shadow:none}
+.t{font-family:var(--serif);font-weight:400;font-size:27px}
+.d{color:var(--mut)}
+.cmd{font-family:Inter;color:var(--fg);background:none;border:1px solid var(--line);border-radius:2px;white-space:normal}
+.vs .side{border-radius:4px;border:1px solid var(--line)}.vs .side.good{border-color:var(--pur)}
+.vs .mid{font-family:var(--serif);font-style:italic;color:var(--pur);text-shadow:none;text-transform:lowercase}
+.tag.bad,.tag.good{background:none;border:1px solid var(--line);color:var(--mut);letter-spacing:2px;text-transform:uppercase;font-size:16px}
+.tag.good{color:var(--pur);border-color:var(--pur)}
+.callout{font-family:var(--serif);font-style:italic;transform:none}.callout span{background:none;border-bottom:1px solid var(--pur)}
+.q{background:none;border:1px solid var(--line);border-radius:2px;font-family:var(--serif);font-weight:400}
+.q svg{stroke:var(--pur)}
+.sticker{font-family:Inter;font-weight:700;letter-spacing:3px;text-transform:uppercase;font-size:20px;color:var(--bg);background:var(--pur);border-radius:2px;transform:none;box-shadow:none}
+.sticker small{font-size:14px;letter-spacing:2px}
+.author{color:var(--mut);letter-spacing:1px}.author b{color:var(--fg);font-family:var(--serif);font-weight:400}

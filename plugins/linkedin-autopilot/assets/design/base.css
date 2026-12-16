@@ -1,6 +1,8 @@
 /* linkedin-autopilot design kit — 1080×1620 (2:3) infographics rendered by headless Chrome.
    Fonts are bundled (OFL / Apache). Use these classes, add your own <style> for anything else.
-   Icons: inline SVG (stroke icons, 24×24 viewBox). No emoji: they do not render everywhere. */
+   Icons: inline SVG (stroke icons, 24×24 viewBox). No emoji: they do not render everywhere.
+   This file IS the neon-tech look. Other looks (clean-pro, warm, elegant, photo) live in styles/
+   and are loaded on top of it with the `style` option, picked from the user's profession. */
 @font-face{font-family:Anton;src:url(../fonts/Anton.ttf)}
 @font-face{font-family:Marker;src:url(../fonts/Marker.ttf)}
 @font-face{font-family:Inter;src:url(../fonts/Inter.ttf);font-weight:100 900}

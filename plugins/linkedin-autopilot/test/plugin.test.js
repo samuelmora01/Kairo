@@ -868,6 +868,31 @@ test('HTML design: Claude\'s HTML is drawn to a 1080×1620 PNG with the kit, che
   assert.ok(res && res.ok, JSON.stringify(rr));
   assert.strictEqual(res.media, 'media/q-design.png');
   assert.ok(fs.existsSync(path.join(store.dataDir(), 'media', 'q-design.png')));
+
+  // Styles chosen from the profile, also from the queue.
+  const light = hd.renderHtml({ html: good, style: 'clean-pro', output: path.join(home, 'media', 'html-clean.png') });
+  assert.strictEqual(light.style, 'clean-pro');
+  assert.strictEqual(light.width, 1080);
+  const q2 = store.addToQueue({ text: 'Post con diseño cálido', publish_at: new Date(Date.now() + 4 * 86400000).toISOString(), render: { kind: 'html', file: 'designs/q.html', style: 'warm', output: 'media/q-warm' } });
+  const rr2 = await ig.renderPending();
+  assert.ok(rr2.results.find((x) => x.id === q2.id).ok, JSON.stringify(rr2));
+});
+
+test('design styles: one per kind of trade, chosen by name, comment or <html data-style>', () => {
+  const hd = require('../lib/htmldesign');
+  assert.deepStrictEqual(Object.keys(hd.STYLES).sort(), ['clean-pro', 'elegant', 'neon-tech', 'photo', 'warm']);
+  for (const st of Object.keys(hd.STYLES)) assert.ok(fs.existsSync(path.join(hd.STYLES_DIR, `${st}.css`)), st);
+  assert.match(hd.buildPage('<h1>x</h1>', { style: 'warm' }), /styles\/warm\.css/);
+  assert.match(hd.buildPage('<!-- style: elegant --><h1>x</h1>'), /styles\/elegant\.css/);
+  assert.match(hd.buildPage('<html data-style="photo"><body>x</body></html>'), /styles\/photo\.css/);
+  assert.doesNotMatch(hd.buildPage('<h1>x</h1>'), /styles\//, 'no style = the base kit, as before');
+  assert.throws(() => hd.buildPage('<h1>x</h1>', { style: 'comic' }), /Unknown design style/);
+  const kit = hd.kitInfo();
+  assert.match(kit.css, /--hl1/);
+  assert.match(kit.styles.photo.css, /photo-bg/);
+  // Every profession family points at a real style.
+  const prof = require('../lib/profession');
+  for (const f of [...prof.FAMILIES, prof.GENERAL]) for (const st of [f.style, ...f.alt_styles]) assert.ok(hd.STYLES[st], `${f.id} → ${st}`);
 });
 
 test('first comment: a just-created post that LinkedIn cannot comment on yet is retried, then on the next run', async () => {

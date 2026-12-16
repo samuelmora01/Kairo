@@ -180,7 +180,7 @@ async function renderDesign(kind, spec, { output, baseDir = process.cwd(), opts 
   if (kind === 'html') {
     // Claude's own HTML/CSS design, drawn by headless Chrome: free, exact text, no key.
     const sp = typeof spec === 'string' ? { file: spec } : spec || {};
-    const r = require('./htmldesign').renderHtml({ html: sp.html, file: sp.file && path.resolve(baseDir, sp.file), baseDir, output: `${outBase}.png`, scale: sp.scale || opts.scale || 1 });
+    const r = require('./htmldesign').renderHtml({ html: sp.html, file: sp.file && path.resolve(baseDir, sp.file), baseDir, output: `${outBase}.png`, scale: sp.scale || opts.scale || 1, style: sp.style || opts.style });
     return { kind, image: r.image, art: [], checks: r.checks, warnings: r.warnings };
   }
   if (kind === 'ai') {
@@ -232,7 +232,7 @@ async function renderPending({ dry = false, now = new Date() } = {}) {
       const output = r.output || `media/${String(item.publish_at || '').slice(0, 10) || 'post'}-${item.id}`;
       // Without a key, wait (the user may still add it) until 2 h before the post, then go without AI art.
       const wait = item.publish_at && new Date(item.publish_at) - now > 2 * 3600000;
-      const spec = r.kind === 'html' ? { file: r.file, html: r.html, ...(r.spec || {}) } : r.spec || r.slides;
+      const spec = r.kind === 'html' ? { file: r.file, html: r.html, style: r.style, ...(r.spec || {}) } : r.spec || r.slides;
       const out = await renderDesign(r.kind || 'poster', spec, { output, baseDir: dataDir, opts: { ...(r.opts || {}), require_art: wait } });
       const rel = (p) => path.relative(dataDir, p).split(path.sep).join('/');
       const patch = { render: { ...r, done: true, rendered_at: new Date().toISOString(), art: out.art.map(rel), warnings: out.warnings } };

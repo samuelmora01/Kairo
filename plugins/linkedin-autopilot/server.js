@@ -36,7 +36,7 @@ const postProps = {
   allow_duplicate: { type: 'boolean' },
   follow_up_comment: { type: 'string', description: 'Only if self_comments: second comment ~2.5 h later' },
   follow_up_after_minutes: { type: 'number' },
-  render: { type: 'object', description: 'Queue only: picture drawn before the post is due, e.g. { kind: "html", file: "designs/x.html", output: "media/x" }' },
+  render: { type: 'object', description: 'Queue only: picture drawn before the post is due, e.g. { kind: "html", file: "designs/x.html", style: "warm", output: "media/x" }' },
 };
 
 function guard(args, excludeId) {
@@ -228,12 +228,12 @@ const tools = [
   },
   {
     name: 'linkedin_render_design',
-    description: 'Draw a 1080×1620 HTML design (body fragment on the design kit, or a full document) to PNG with headless Chrome. kit: true returns the kit CSS. Look at the PNG and fix warnings before using it.',
-    inputSchema: obj({ html: { type: 'string', description: 'Body fragment (gets the kit) or a full HTML document' }, file: { type: 'string', description: 'Or an absolute path to an .html file' }, output: { type: 'string', description: 'Absolute path of the PNG' }, scale: { type: 'number', description: '1 (1080×1620, default) or 2 for a sharper 2160×3240' }, kit: { type: 'boolean', description: 'Only return the design kit CSS, to see the classes' } }),
+    description: 'Draw a 1080×1620 HTML design (body fragment on the design kit, or a full document) to PNG with headless Chrome. style = the profile design style (clean-pro, warm, elegant, photo; neon-tech only for tech). kit: true returns the kit CSS and the styles. Look at the PNG and fix warnings before using it.',
+    inputSchema: obj({ html: { type: 'string', description: 'Body fragment (gets the kit) or a full HTML document' }, file: { type: 'string', description: 'Or an absolute path to an .html file' }, style: { type: 'string', enum: ['neon-tech', 'clean-pro', 'warm', 'elegant', 'photo'] }, output: { type: 'string', description: 'Absolute path of the PNG' }, scale: { type: 'number', description: '1 (1080×1620, default) or 2 for a sharper 2160×3240' }, kit: { type: 'boolean', description: 'Only return the design kit CSS, to see the classes' } }),
     handler: async (a) => {
       const h = require('./lib/htmldesign');
-      if (a.kit) return { css: require('fs').readFileSync(h.KIT_CSS, 'utf8'), browser: h.findChrome() };
-      return h.renderHtml({ html: a.html, file: a.file, output: a.output || require('path').join(store.dataDir(), 'images', `design-${Date.now()}.png`), scale: a.scale || 1 });
+      if (a.kit) return { ...h.kitInfo(), browser: h.findChrome() };
+      return h.renderHtml({ html: a.html, file: a.file, style: a.style, output: a.output || require('path').join(store.dataDir(), 'images', `design-${Date.now()}.png`), scale: a.scale || 1 });
     },
   },
   {

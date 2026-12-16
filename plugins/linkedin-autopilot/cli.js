@@ -37,7 +37,7 @@ Usage:
   linkedin-autopilot infographic spec.json [--out img] [--theme dark]   One-page cheat-sheet image; "image_prompt" adds AI art on top
   linkedin-autopilot design spec.json [--out img]   Full AI infographic in your style, proofread (falls back to the exact-text design)
   linkedin-autopilot poster spec.json [--out img]   AI picture + exact headline on it ({ image_prompt, title, subtitle, kicker, footer })
-  linkedin-autopilot render-html design.html [--out x.png] [--scale 2]   Draw an HTML design (design kit + fonts) to a 1080×1620 PNG with Chrome. Free, no key
+  linkedin-autopilot render-html design.html [--out x.png] [--scale 2] [--style clean-pro|warm|elegant|photo|neon-tech]   Draw an HTML design (design kit + style + fonts) to a 1080×1620 PNG with Chrome. Free, no key
   linkedin-autopilot profile [set --role "…" --city … --country … --work-mode remote|onsite|hybrid --goal brand|job|clients]   Professional profile + what is derived from it
   linkedin-autopilot jobs | jobs-config --cv <file> --name "Ana Pérez" [--daily-limit 5] [--hours 08:00-18:00]
   linkedin-autopilot jobs-add <applications.json> | jobs-send [--dry] | jobs-done <id> [--status applied|interview|rejected]
@@ -188,7 +188,7 @@ async function main() {
     }
     case 'render-html': {
       const file = path.resolve(args._[1]);
-      return print(require('./lib/htmldesign').renderHtml({ file, output: args.out ? path.resolve(args.out) : file.replace(/\.html?$/i, '.png'), scale: Number(args.scale) || 1 }));
+      return print(require('./lib/htmldesign').renderHtml({ file, style: args.style, output: args.out ? path.resolve(args.out) : file.replace(/\.html?$/i, '.png'), scale: Number(args.scale) || 1 }));
     }
     case 'profile': {
       const prof = require('./lib/profession');

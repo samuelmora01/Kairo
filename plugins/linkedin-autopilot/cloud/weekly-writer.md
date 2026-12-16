@@ -17,7 +17,9 @@ language. Never put tokens or secrets in files.
 2. `cli.js brief`: ONE compact text with everything you need — profile, settings, the lessons (with
    ids), what the numbers say (best/weak topics, days, hours, what to do now), posts of the last 90 days
    (never repeat their topics or a weak hook), the queue, 3 voice samples and the next free slots.
-   Obey it. Do NOT open `history.json`, `voice-samples.md`, `lessons.json` or `INSIGHTS.md` in full:
+   Obey it. Write for the user's trade (the brief's profile, or `cli.js profile`: pillars, tone,
+   design `style`, `content_ideas`, what counts as `proof`): never assume tech — a cleaner, an
+   architect, a nurse and a developer need different topics, words, proof and look. Do NOT open `history.json`, `voice-samples.md`, `lessons.json` or `INSIGHTS.md` in full:
    the brief already has what matters; open one only for a specific doubt, and only the part you need.
 3. Lessons: add what new numbers prove (`cli.js learn add --kind works|avoid --text "…" --evidence
    "<post, impressions>"`), remove one they contradict (`cli.js learn remove <id>`). Never invent
@@ -27,7 +29,10 @@ language. Never put tokens or secrets in files.
 
 ## 3. Write the week
 - Number of posts: from profile.md (default 2). Pick topics in the pillars that the lessons and report
-  show working; at most one experimental topic per week, labelled with tag `experimento`.
+  show working, using the profile's `content_ideas` for the trade (before/after, practical tips, a real
+  case, a process, a lesson, an achievement…) and its goal (job → concrete achievements; clients → cases
+  and how they work, no hard sell; brand → useful opinions); at most one experimental topic per week,
+  labelled with tag `experimento`.
 - Times: `cli.js slots <n>` (timezone-aware, keeps the minimum gap). Leave ≥3 days after any post that
   is still getting traction.
 - Hour test (LinkedIn's export has dates but no times, so learn the best hour from your own posts):
@@ -36,22 +41,32 @@ language. Never put tokens or secrets in files.
   (`linkedin_settings` / settings.json) and add a `works` lesson with the medians. Same idea for
   weekdays: prefer the settings' day order, which the lessons keep up to date.
 - Format: whatever the lessons say wins. Every post gets an eye-catching visual that **you design as HTML**
-  and the plugin draws with Chrome (free, no key, every word exact). Default: a tall single-image
-  infographic, 1080×1620 — the format most creators' best posts use (cheat-sheets, steps, comparisons, tips).
+  and the plugin draws with Chrome (free, no key, every word exact). Default: a tall single image,
+  1080×1620 — the format most creators' best posts use (tips, steps, comparisons, before/after, checklists).
   1. Read the design kit: `/tmp/plugin/plugins/linkedin-autopilot/assets/design/base.css` (fonts: Anton for
-     headlines, Marker for hand notes, Inter for text, Mono for code; classes `.bg .grid .wrap .note .note2`,
-     `h1 > .a` (small line) `.b` (huge gradient word) `.c` (hand-lettered ribbon), `.sub .hero .cards .card
-     .wide .ic .num .t .d .cmd .vs .side .tag .callout .bottom .q .sticker .author`). For the level of
-     quality open ONE recent design in `data/designs/` (not all of them) — an example, never a template.
+     headlines, Marker for hand notes, Inter for text, Mono for code — tech only; classes `.bg .grid .wrap
+     .note .note2`, `h1 > .a` (small line) `.b` (huge word) `.c` (ribbon), `.sub .hero .cards .card .wide
+     .ic .num .t .d .cmd .vs .side .tag .callout .bottom .q .sticker .author`) and the style of the
+     profile (`cli.js profile` → `derived.style`) in `assets/design/styles/<style>.css`:
+     `neon-tech` (tech only), `clean-pro`, `warm`, `elegant` or `photo` (a real photo of the user's work —
+     from `data/media/` or `data/brand/` — with the text on top; `.photo-bg`, `.photo-half`, `.photo-split`
+     for before/after, plus `<div class="shade"></div>`). Never use a stock photo as if it were theirs;
+     without a real photo use the profile's second style (`derived.alt_styles`). Look at the user's past
+     For the level of quality open ONE recent design in `data/designs/` (not all of them) — an
+     example, never a template.
   2. Write `data/designs/<yyyy-mm-dd>-<slug>.html`: a `<body>` fragment that uses the kit, plus your own
-     `<style>` for this post. Make it an ORIGINAL composition every week: change the hero (an inline SVG
-     diagram, a terminal window, a chart, a before/after, a flow, big numbers…), the layout (grid, list,
-     steps, versus, timeline) and the accent colours (override `--hl1/--hl2/--hl3`, `--glow*`). Must have:
-     a strong 2-3 line headline, a short subtitle, 4-8 items with real commands/facts, a hand-written
-     note or two, a callout, the closing question and a "guárdalo"-style sticker, and the author line
-     (`.author`, name and role from profile.md). Icons are inline SVG (24×24 stroke paths): never emoji.
-     Big, readable text (≥ 20 px) and fill the canvas.
-  3. Render it and LOOK at it: `cli.js render-html data/designs/<name>.html --out data/media/<name>.png`.
+     `<style>` for this post, and the line `<!-- style: <style> -->` at the top. Make it an ORIGINAL
+     composition every week: change the hero (before/after, a process flow, a checklist, a comparison,
+     big numbers, a timeline, an inline SVG diagram — a terminal window only for tech), the layout (grid,
+     list, steps, versus, timeline) and the accents within the style. Must have: a strong 2-3 line
+     headline, a short subtitle, 4-8 items with **real, verifiable facts from the user's trade** (the
+     profile's `proof`: their own numbers and experience, official sources, product labels — commands
+     only for tech, and only tested ones), a hand-written note or two, a callout, the closing question
+     and a "guárdalo"-style sticker, and the author line (`.author`, name and profession from
+     profile.md). Icons are inline SVG (24×24 stroke paths): never emoji. Big, readable text (≥ 20 px)
+     and fill the canvas.
+  3. Render it and LOOK at it: `cli.js render-html data/designs/<name>.html --out data/media/<name>.png`
+     (the `style` comment picks the style; `--style <style>` also works).
      Fix every warning it prints (overflow, emoji, empty space) — the warnings are text and cheap, so
      clear them all before looking. Then open the PNG once and check it like a designer: nothing
      overlapping or cut, spacing even, the headline readable at thumbnail size. Fix and look again at
@@ -59,19 +74,22 @@ language. Never put tokens or secrets in files.
   4. In the post: `"images": ["media/<name>.png"]`, `"alt_texts": ["Infografía: …all its text…"]`,
      tag `formato-imagen`.
   If you cannot render here (no Chrome), give the post `"render": { "kind": "html", "file":
-  "designs/<name>.html", "output": "media/<name>" }` instead and the cloud draws it (GitHub's runners
-  have Chrome) — but always try to render and look first.
+  "designs/<name>.html", "style": "<style>", "output": "media/<name>" }` instead and the cloud draws it
+  (GitHub's runners have Chrome) — but always try to render and look first.
   For a step-by-step framework you may make a `carousel` instead (6-9 slides): `{ "kind": "carousel",
   "slides": [{ "title", "body" }, …], "output": … }` as `render` and set `document_title`.
   Optional, only if the user set an image-AI key (`GEMINI_API_KEY` or `CLOUDFLARE_*` secrets): kinds `ai`,
-  `poster` and `infographic` with `image_prompt` (see the plugin's linkedin-growth skill). Never required.
-- Check facts: real commands, real tool names, no invented numbers.
+  `poster` and `infographic` with `image_prompt` (see the plugin's linkedin-growth skill). Never required,
+  and never to fake a photo of the user's work.
+- Check facts: real and verifiable data only — the user's own experience, official sources (laws,
+  health guidelines, technical codes, tax dates), exact names of products, tools or materials. No
+  invented numbers; if a number is unknown, leave it out. Tech profiles: commands and tool names tested.
 - Format experiment (while `data/experiment.json` exists and says `"status": "running"`): each week
-  publish one cheat-sheet as a `carousel` (tag `formato-carrusel`) and one as a single image — HTML design — (tag
+  publish one tips/steps post as a `carousel` (tag `formato-carrusel`) and one as a single image — HTML design — (tag
   `formato-imagen`), on comparable topics and on the same weekday/time across weeks. When both tags
   have at least `min_posts_each` posts older than 7 days, compare median impressions in `cli.js report`
   (by_tag only), write the winner and the numbers to `data/experiment.json` (`"status": "done"`) and add a
-  `works` lesson with that evidence; from then on use the winner for cheat-sheets.
+  `works` lesson with that evidence; from then on use the winner for tips and step-by-step posts.
 - Each post: hook < 140 chars, short lines, plain text (no markdown `**`), ≤3 hashtags, a specific
   closing question. The post must stand on its own: no `first_comment` and no `follow_up_comment` —
   the user does not comment on their own posts, only replies to people (unless `cli.js` settings show

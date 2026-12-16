@@ -13,6 +13,24 @@ const { pathToFileURL } = require('url');
 
 const KIT_DIR = path.join(__dirname, '..', 'assets', 'design');
 const KIT_CSS = path.join(KIT_DIR, 'base.css');
+const STYLES_DIR = path.join(KIT_DIR, 'styles');
+// Visual styles on top of the kit, picked from the user's profile (lib/profession.js).
+const STYLES = {
+  'neon-tech': 'Dark neon tech: dark background, glow, gradient headline, code pills. For tech profiles.',
+  'clean-pro': 'Clean and professional: light paper, navy text, one calm blue accent, white cards, lots of air. Health, finance, admin, logistics.',
+  warm: 'Warm and friendly: cream paper, terracotta and olive, rounded cards, hand notes. Services, cleaning, education, sales.',
+  elegant: 'Elegant: black, ivory and gold, serif headlines, thin lines, a frame. Architecture, interior design, law, creative studios.',
+  photo: 'Built around a real photo of the work: <img class="photo-bg" src="…"> (or .photo-half / .photo-split for before/after) + <div class="shade"></div>, text on top. Trades, hospitality, before/after.',
+};
+
+/** The style named in the call, in <html data-style="…"> or in a <!-- style: … --> comment; null = base kit. */
+function styleOf(html, style) {
+  const s = style || (String(html || '').match(/<html[^>]*data-style\s*=\s*["']?([a-z-]+)/i) || [])[1] || (String(html || '').match(/<!--\s*(?:lap-)?style\s*:\s*([a-z-]+)\s*-->/i) || [])[1];
+  if (!s) return null;
+  const name = String(s).trim().toLowerCase();
+  if (!STYLES[name]) throw new Error(`Unknown design style "${name}". Use one of: ${Object.keys(STYLES).join(', ')}.`);
+  return name;
+}
 const W = 1080;
 const H = 1620;
 
@@ -35,6 +53,11 @@ function playwrightChrome() {
     }
   } catch { /* none */ }
   return null;
+}
+
+/** The kit's CSS plus every style, for Claude to read before designing. */
+function kitInfo() {
+  return { css: fs.readFileSync(KIT_CSS, 'utf8'), styles: Object.fromEntries(Object.entries(STYLES).map(([k, d]) => [k, { description: d, css: fs.readFileSync(path.join(STYLES_DIR, `${k}.css`), 'utf8') }])) };
 }
 
 /** Path of a Chrome-like browser, or null. CHROME_PATH wins. */
@@ -76,9 +99,10 @@ window.addEventListener('load',function(){(document.fonts&&document.fonts.ready|
  * classes). A whole document keeps its own markup and gets the kit first in <head>
  * unless it has data-kit="none" on <html>. Relative paths resolve against baseDir.
  */
-function buildPage(html, { baseDir = process.cwd(), probe = false } = {}) {
+function buildPage(html, { baseDir = process.cwd(), probe = false, style } = {}) {
   const base = `<base href="${pathToFileURL(path.resolve(baseDir)).href}/">`;
-  const kit = `<link rel="stylesheet" href="${pathToFileURL(KIT_CSS).href}">`;
+  const st = styleOf(html, style);
+  const kit = `<link rel="stylesheet" href="${pathToFileURL(KIT_CSS).href}">${st ? `<link rel="stylesheet" href="${pathToFileURL(path.join(STYLES_DIR, `${st}.css`)).href}">` : ''}`;
   const full = /<html[\s>]/i.test(html);
   let page;
   if (full) {
@@ -93,7 +117,8 @@ function buildPage(html, { baseDir = process.cwd(), probe = false } = {}) {
 }
 
 function chromeArgs(extra, { width, height, scale, profile }) {
-  return ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio', '--disable-background-networking', '--disable-component-update',
+  return ['--headless=new', '--no-sandbox', '--disable-gpu', '--hide-scrollbars', '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio', '--disable-background-networking', '--disable-component-update', '--disable-sync', '--disable-default-apps', '--metrics-recording-only', '--no-pings',
+    '--disable-features=OptimizationGuideModelDownloading,OptimizationHintsFetching,OptimizationTargetPrediction,MediaRouter,Translate,AutofillServerCommunication,CertificateTransparencyComponentUpdater',
     '--allow-file-access-from-files', '--run-all-compositor-stages-before-draw', `--user-data-dir=${profile}`,
     `--window-size=${width},${height}`, `--force-device-scale-factor=${scale}`, '--virtual-time-budget=8000', ...extra];
 }
@@ -107,10 +132,11 @@ function pngSize(file) {
  * Render HTML (inline `html` or a `file`) to a PNG. Returns
  * { image, width, height, checks: { bottom, overflow, emoji }, warnings }.
  */
-function renderHtml({ html, file, output, baseDir, width = W, height = H, scale = 1, check = true } = {}) {
+function renderHtml({ html, file, output, baseDir, width = W, height = H, scale = 1, check = true, style } = {}) {
   if (!html && !file) throw new Error('Give html or file.');
   if (file) { html = fs.readFileSync(file, 'utf8'); baseDir = baseDir || path.dirname(path.resolve(file)); }
   baseDir = baseDir || process.cwd();
+  style = styleOf(html, style); // fails early on an unknown style name
   const chrome = findChrome();
   if (!chrome) {
     const e = new Error('No Chrome, Chromium or Edge found to draw the design. Install Google Chrome (or set CHROME_PATH to its executable).');
@@ -125,13 +151,13 @@ function renderHtml({ html, file, output, baseDir, width = W, height = H, scale 
   let checks = null;
   try {
     const page = path.join(tmp, 'page.html');
-    fs.writeFileSync(page, buildPage(html, { baseDir }));
+    fs.writeFileSync(page, buildPage(html, { baseDir, style }));
     fs.rmSync(out, { force: true });
     try { run([`--screenshot=${out}`, pathToFileURL(page).href]); } catch (e) { if (!fs.existsSync(out)) throw new Error(`Chrome could not draw the design: ${(e.stderr || e.message).toString().split('\n').slice(-3).join(' ')}`); }
     if (!fs.existsSync(out)) throw new Error('Chrome did not write the picture.');
     if (check) {
       const probe = path.join(tmp, 'probe.html');
-      fs.writeFileSync(probe, buildPage(html, { baseDir, probe: true }));
+      fs.writeFileSync(probe, buildPage(html, { baseDir, probe: true, style }));
       try {
         const dom = run(['--dump-dom', pathToFileURL(probe).href]);
         const m = dom.match(/LAPM:([A-Za-z0-9+/=]+)/);
@@ -148,7 +174,7 @@ function renderHtml({ html, file, output, baseDir, width = W, height = H, scale 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
   const size = pngSize(out) || {};
-  return { kind: 'html', image: out, width: size.width, height: size.height, browser: path.basename(chrome), checks, warnings };
+  return { kind: 'html', image: out, width: size.width, height: size.height, style: style || 'neon-tech', browser: path.basename(chrome), checks, warnings };
 }
 
-module.exports = { renderHtml, buildPage, findChrome, KIT_CSS, KIT_DIR, WIDTH: W, HEIGHT: H };
+module.exports = { renderHtml, buildPage, findChrome, kitInfo, styleOf, STYLES, STYLES_DIR, KIT_CSS, KIT_DIR, WIDTH: W, HEIGHT: H };

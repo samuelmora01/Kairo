@@ -1,0 +1,29 @@
+/* clean-pro — light, sober and professional: white paper, navy text, one calm accent, lots of air.
+   For health, finance, admin, logistics, consulting… Loaded after base.css. */
+:root{
+  --bg:#f6f8fb;--card:#ffffff;--line:#dbe3ee;--fg:#0f2340;--mut:#5b6b82;
+  --pur:#2456d6;--org:#f08c2e;--cya:#0e8fb3;--grn:#16a36a;--pnk:#d9467a;--red:#d63a4a;--yel:#e8a317;
+  --hl1:#0f2340;--hl2:#2456d6;--hl3:#0e8fb3;
+  --glow1:rgba(36,86,214,.10);--glow2:rgba(14,143,179,.08);--glow3:rgba(240,140,46,.06);
+}
+body{background:var(--bg);color:var(--fg)}
+.bg{background:radial-gradient(700px 500px at 90% 0%,var(--glow1),transparent 70%),radial-gradient(600px 500px at 0% 100%,var(--glow2),transparent 70%)}
+.grid{background-image:linear-gradient(rgba(15,35,64,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(15,35,64,.045) 1px,transparent 1px)}
+.note,.note.r,.note2{color:var(--pur)}
+h1 .a{color:var(--fg)}
+h1 .b{background:none;color:var(--pur);-webkit-text-fill-color:currentColor;filter:none}
+h1 .c{color:#fff;background:var(--fg);box-shadow:none;font-family:Inter;font-weight:800;font-size:46px;padding:10px 26px;border-radius:999px;transform:none}
+.sub{color:var(--mut)}.sub b{color:var(--pur)}
+.card{background:var(--card);border:1.5px solid var(--line);box-shadow:0 8px 24px rgba(15,35,64,.08)}
+.ic{box-shadow:none}
+.num{background:var(--pur);color:#fff;box-shadow:none}
+.t{color:var(--fg)}.d{color:var(--mut)}
+.cmd{font-family:Inter;white-space:normal;color:var(--fg);background:#eef3fb;border-color:#c9d6ec}
+.vs .side{background:var(--card);border-color:#f2b8bf}.vs .side.good{border-color:#a6e1c6}
+.vs .mid{color:var(--fg);text-shadow:none}
+.tag.bad{background:#fde8ea;color:#b4232f}.tag.good{background:#e3f6ec;color:#0f7a4c}
+.callout{color:var(--fg)}.callout span{background:linear-gradient(transparent 62%,rgba(36,86,214,.22) 62%)}
+.q{background:var(--card);border-color:var(--line);color:var(--fg);box-shadow:0 8px 24px rgba(15,35,64,.08)}
+.q svg{stroke:var(--pur)}
+.sticker{color:#fff;background:var(--fg);box-shadow:0 10px 24px rgba(15,35,64,.25);transform:rotate(3deg)}
+.author{color:var(--mut)}.author b{color:var(--fg)}
