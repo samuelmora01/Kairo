@@ -17,7 +17,7 @@
 | 🖼️ **Built-in carousel designer** | Turns slides into a 1080×1350 PDF document post, the format with the most dwell time. Five themes or your brand colours, with no Canva and no dependencies. |
 | ⏰ **Smart scheduling** | Best slots in your timezone, at least 18 h between posts (back-to-back posts steal reach from each other), learns your best days and hours from your own numbers. If your computer was off, a late post is moved to the next good slot instead of going out at 3 a.m. |
 | 🔁 **Duplicate guard** | Blocks near-identical posts (LinkedIn rejects or buries them). |
-| 📈 **Feedback loop** | You log the numbers under each post. `report` shows what works for you by format, hook, day, hour, length and topic. |
+| 📈 **Automatic analysis** | `data/INSIGHTS.md` rewrites itself from your real numbers: best and worst posts, topics that work and flop, best days and hours, text length, monthly trend and what to do now. The autopilot follows it and tells you what it learned each week. |
 | 🤖 **Optional autopilot** | A weekly job writes and queues next week's posts, and the scheduler publishes them. |
 
 ## Start in 3 steps (about 3 minutes)
@@ -56,7 +56,7 @@ You can also just ask, for example: *"turn this article into a carousel and sche
 - Your token lives only in a GitHub **secret**. If it is about to expire, the workflow fails and GitHub emails you 7 days ahead.
 - **Designer infographics, free and with zero setup**: Claude designs every post's visual as HTML/CSS on the bundled design kit (neon-dark look, Anton, Permanent Marker, Inter and JetBrains Mono fonts) and headless Chrome draws it as a tall 1080×1620 PNG — the format of most tech creators' best posts. Every word and command is exact, a layout check catches overflow, emoji and empty space, and Claude looks at each picture and fixes it before it is queued. No account, no API key, no cost. Try it: `linkedin-autopilot render-html design.html`.
 - **Optional AI art**: if you want illustrations drawn by an image model, add a free Cloudflare Workers AI token (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`) or a Gemini key (`GEMINI_API_KEY`) as secrets; then `ai`, `poster` and `infographic` designs (proofread, with exact-text fallback) are available too. Nothing needs them.
-- **Learns from LinkedIn's real numbers**: once a month upload LinkedIn's analytics export (`.xlsx`, Analytics → Content → Export) to `data/inbox/`. The next weekly run imports the impressions of every post, adds and removes lessons with that evidence, and archives the file.
+- **Learns from LinkedIn's real numbers**: once a month upload LinkedIn's analytics export (`.xlsx`, Analytics → Content → Export) to `data/inbox/`. GitHub imports it within minutes, archives the file and rewrites `data/INSIGHTS.md` (what works, what doesn't, best day and hour, what to do now); the weekly writer then adds or removes lessons with that evidence, reorders your days and hours, and sums up what it learned.
 - **Format experiment**: `data/experiment.json` alternates a PDF carousel and a single infographic image for cheat-sheets, then records the winner as a lesson.
 - **Job hunt (new)**: `/linkedin-autopilot:jobs` finds real offers that match your CV, writes a specific letter for each one (only what your CV says) and sends it by email with your CV attached — a few per day, in working hours, never twice to the same company. Portal offers are left ready in `data/jobs/PENDIENTES.md` for you to apply in a minute. Sending needs two secrets, `SMTP_USER` and `SMTP_PASSWORD` (for Gmail an [app password](https://myaccount.google.com/apppasswords), never your normal password); `JOB_HUNTER.md` runs it as a scheduled task.
 - Approval mode in `profile.md`: `autopilot`, `veto` (posts go out unless you delete them from `data/queue.json`) or `review`.
@@ -76,7 +76,7 @@ The `linkedin-autopilot` command is on your PATH inside Claude Code. Elsewhere, 
 ```text
 status | auth | doctor | post "text" [--image f.png] [--document deck.pdf] [--first-comment "..."] [--dry-run]
 check "text" | queue | slots [n] | publish-due | install-scheduler | uninstall-scheduler
-carousel slides.json [--out deck.pdf] [--theme dark] | import <Shares.csv|folder> | report
+carousel slides.json [--out deck.pdf] [--theme dark] | import <Shares.csv|folder> | report | insights [--inbox]
 schedule week.json [--min-score 85] | train pack.json | lessons | token-check [--warn-days 7]
 import-analytics export.xlsx | infographic spec.json --out img | poster spec.json --out img
 design spec.json --out img | generate-image "prompt" --out art.png [--aspect 4:5] | render-pending [--dry] | learn add --kind works --text "…" | learn remove <id>
@@ -85,7 +85,7 @@ init-cloud <repo folder> --repo owner/name [--timezone America/Bogota]
 
 ## MCP tools
 
-`linkedin_status` · `linkedin_connect` · `linkedin_check_post` · `linkedin_make_carousel` · `linkedin_publish_post` · `linkedin_suggest_slots` · `linkedin_settings` · `linkedin_schedule_post` · `linkedin_queue` · `linkedin_queue_update` · `linkedin_publish_due` · `linkedin_install_scheduler` · `linkedin_doctor` · `linkedin_import_archive` · `linkedin_comment` · `linkedin_delete_post` · `linkedin_log_metrics` · `linkedin_history` · `linkedin_performance_report` · `linkedin_learn` · `linkedin_add_past_post` · `linkedin_import_training` · `linkedin_init_cloud` · `linkedin_import_analytics` · `linkedin_make_infographic` · `linkedin_make_ai_design` · `linkedin_make_poster` · `linkedin_generate_image`
+`linkedin_status` · `linkedin_connect` · `linkedin_check_post` · `linkedin_make_carousel` · `linkedin_publish_post` · `linkedin_suggest_slots` · `linkedin_settings` · `linkedin_schedule_post` · `linkedin_queue` · `linkedin_queue_update` · `linkedin_publish_due` · `linkedin_install_scheduler` · `linkedin_doctor` · `linkedin_import_archive` · `linkedin_comment` · `linkedin_delete_post` · `linkedin_log_metrics` · `linkedin_history` · `linkedin_performance_report` · `linkedin_learn` · `linkedin_add_past_post` · `linkedin_import_training` · `linkedin_init_cloud` · `linkedin_import_analytics` · `linkedin_insights` · `linkedin_make_infographic` · `linkedin_make_ai_design` · `linkedin_make_poster` · `linkedin_generate_image`
 
 ## How it works
 

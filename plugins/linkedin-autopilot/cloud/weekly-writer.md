@@ -12,10 +12,10 @@ language. Never put tokens or secrets in files.
   (add `NODE_USE_ENV_PROXY=1` if the network uses a proxy). No LinkedIn token is needed here.
 
 ## 2. Learn before writing
-First, new data from LinkedIn: if `data/inbox/` holds an `.xlsx` (the user's export from profile →
-Analytics → Content → Export), run `cli.js import-analytics data/inbox/<file>.xlsx` for each one, then
-move it to `data/inbox/done/`. Afterwards compare `cli.js report` with `cli.js lessons`: add what the new
-numbers prove (`cli.js learn add --kind works|avoid --text "…" --evidence "<post, impressions>"`) and
+First, new data from LinkedIn: run `cli.js insights --inbox` — it imports any `.xlsx` in `data/inbox/`
+(the user's export from profile → Analytics → Content → Export), moves it to `data/inbox/done/` and
+rewrites `data/INSIGHTS.md` (what works, what flops, best days/hours, recommendations). Read INSIGHTS.md.
+Then compare it and `cli.js report` with `cli.js lessons`: add what the new numbers prove (`cli.js learn add --kind works|avoid --text "…" --evidence "<post, impressions>"`) and
 remove a lesson the numbers now contradict (`cli.js learn remove <id>`). Never invent evidence.
 
 Read, in this order, and obey them:
@@ -92,4 +92,7 @@ Read, in this order, and obey them:
 - If profile.md says `review` or `veto`, write the plan to `data/PLAN.md` (each post, its time and
   first lines) so the user can edit or delete entries in `data/queue.json` before they go out.
 - End with a short summary: the posts, their times, and why each topic was chosen (cite the lesson or
-  number).
+  number). Then a "What I learned" part of 3 lines max from INSIGHTS.md (best topic, best day/hour or
+  the state of the hour test, one thing to avoid), plus any lesson or setting you changed. If
+  `data/analytics.json` → `imported_at` is over 30 days old, add one line asking the user to upload a
+  new LinkedIn export to `data/inbox/` (it is the only manual step).

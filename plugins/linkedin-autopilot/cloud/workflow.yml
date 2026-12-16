@@ -11,9 +11,9 @@ on:
         description: 'Send a test email to yourself (checks SMTP_USER / SMTP_PASSWORD)'
         type: boolean
         default: false
-  push:                      # the weekly writer pushed new posts: generate their pictures right away
+  push:                      # new posts (pictures right away) or a LinkedIn export dropped in data/inbox
     branches: [main]
-    paths: ['data/queue.json']
+    paths: ['data/queue.json', 'data/inbox/**']
 
 permissions:
   contents: write
@@ -52,6 +52,9 @@ jobs:
           fi
       - name: Publish due posts and follow-up comments
         run: node .plugin/plugins/linkedin-autopilot/cli.js publish-due
+      - name: Analyse what works (imports data/inbox/*.xlsx, writes data/INSIGHTS.md)
+        continue-on-error: true
+        run: node .plugin/plugins/linkedin-autopilot/cli.js insights --inbox
       - name: Test email
         if: ${{ inputs.smtp_test }}
         run: node .plugin/plugins/linkedin-autopilot/cli.js smtp-test

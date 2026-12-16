@@ -148,7 +148,9 @@ function importAnalytics(file) {
   }
   store.writeJson('history.json', history);
   store.writeJson('analytics.json', { imported_at: at, file: require('path').basename(file), totals, audience });
-  return { posts_in_export: posts.size, updated: matched, added_without_text: added, totals, note: added ? 'Posts not in the history were added with their numbers but no text; add the text with linkedin_add_past_post if you have it.' : undefined };
+  let insights = null;
+  try { insights = require('./insights').writeInsights(); } catch { /* report still useful without it */ }
+  return { posts_in_export: posts.size, updated: matched, added_without_text: added, totals, insights, note: added ? 'Posts not in the history were added with their numbers but no text; add the text with linkedin_add_past_post if you have it.' : undefined };
 }
 
 module.exports = { importAnalytics, postId, parseDate };

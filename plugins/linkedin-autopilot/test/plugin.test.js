@@ -465,6 +465,37 @@ test('analytics export: reads xlsx, matches history by URL, adds new posts, idem
   fs.unlinkSync(file);
 });
 
+test('insights: an export dropped in inbox is imported and INSIGHTS.md says what works, by day and hour', () => {
+  reset();
+  const ins = require('../lib/insights');
+  fs.writeFileSync(store.file('profile.md'), '# Perfil\nIdioma: español\n');
+  const days = ['2026-03-07T17:00:00Z', '2026-03-14T17:00:00Z', '2026-03-21T17:00:00Z', '2026-03-10T12:00:00Z', '2026-03-17T12:00:00Z', '2026-03-24T12:00:00Z'];
+  days.forEach((d, i) => store.addPastPost({ text: `Post número ${i} que habla sobre ${i < 3 ? "git y ramas" : "teoria de redes"}`, published_at: d, tags: [i < 3 ? 'git' : 'teoria'], url: `https://www.linkedin.com/feed/update/urn:li:activity:73000000000000001${i}/`, metrics: { impressions: i < 3 ? 3000 + i : 80 + i } }));
+  const inbox = store.file('inbox');
+  fs.mkdirSync(inbox, { recursive: true });
+  fs.writeFileSync(path.join(inbox, 'export.xlsx'), makeXlsx([
+    { name: 'DESCUBRIMIENTO', rows: [['Impresiones', 9500], ['Miembros alcanzados', 4000]] },
+    { name: 'PUBLICACIONES PRINCIPALES', rows: [
+      ['Publicaciones principales por interacción', '', '', '', 'Publicaciones principales por impresiones'],
+      ['URL de la publicación', 'Fecha de publicación de la entrada', 'Interacciones', '', 'URL de la publicación', 'Fecha de publicación de la entrada', 'Impresiones'],
+      ['https://www.linkedin.com/feed/update/urn:li:activity:730000000000000010', '07/03/2026', 90, '', 'https://www.linkedin.com/feed/update/urn:li:activity:730000000000000010', '07/03/2026', 3500],
+    ] },
+  ]));
+  const r = ins.processInbox();
+  assert.strictEqual(r.imported.length, 1);
+  assert.ok(!r.imported[0].error, r.imported[0].error);
+  assert.ok(fs.existsSync(path.join(inbox, 'done', 'export.xlsx')) && !fs.existsSync(path.join(inbox, 'export.xlsx')), 'moved to done');
+  const md = fs.readFileSync(store.file('INSIGHTS.md'), 'utf8');
+  assert.match(md, /Qué funciona en tu LinkedIn/);
+  assert.match(md, /3\.500/, 'uses the imported numbers');
+  assert.match(md, /sábado/);
+  assert.match(md, /## Horas/);
+  assert.ok(r.best_topics.includes('git'));
+  assert.ok(r.weak_topics.includes('teoria'));
+  assert.ok(r.recommendations.some((x) => /sábado/.test(x)), 'recommends the best day');
+  assert.strictEqual(ins.writeInsights().changed, false, 'same data, same file');
+});
+
 test('infographic: one page PDF with cards, rejects empty specs', () => {
   reset();
   const { makeInfographic } = require('../lib/carousel');

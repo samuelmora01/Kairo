@@ -98,8 +98,9 @@ and update the \`LINKEDIN_ACCESS_TOKEN\` secret and the \`LINKEDIN_TOKEN_EXPIRES
 
 ## Every month (improves the learning)
 LinkedIn → your profile → Analytics → Content → last 365 days → Export, and upload the \`.xlsx\` to
-\`data/inbox/\` (GitHub → Add file → Upload files). The next weekly run imports the real
-impressions of every post, updates the lessons and moves the file to \`data/inbox/done/\`.
+\`data/inbox/\` (GitHub → Add file → Upload files). GitHub imports it within minutes and rewrites
+\`data/INSIGHTS.md\`: what works, what does not, best days and hours, what to do now. The weekly
+writer follows it and tells you what it learned.
 
 ## Format experiment
 \`data/experiment.json\` runs carousel vs single image: the writer alternates both (tags

@@ -280,7 +280,7 @@ const tools = [
   },
   {
     name: 'linkedin_import_analytics',
-    description: 'Import LinkedIn\'s own analytics export (profile → Analytics → Content → Export, .xlsx, Spanish or English): real impressions and interactions for every post, account totals and audience. Matches posts to the history by URL; safe to run every month. Then run linkedin_performance_report and update the lessons.',
+    description: 'Import LinkedIn\'s own analytics export (profile → Analytics → Content → Export, .xlsx, Spanish or English): real impressions and interactions for every post, account totals and audience. Matches posts to the history by URL; safe to run every month. It also rewrites INSIGHTS.md (what works, best days/hours, recommendations): show the user its "Qué hacer ahora"/"What to do now" section, then update the lessons.',
     inputSchema: obj({ path: { type: 'string', description: 'Absolute path of the .xlsx' } }, ['path']),
     handler: async ({ path: p }) => require('./lib/analytics').importAnalytics(p),
   },
@@ -317,6 +317,12 @@ const tools = [
     description: 'What is working: median impressions by format, weekday, hour, length and tag, plus best and worst hooks. Use it to plan the next week.',
     inputSchema: obj(),
     handler: async () => performanceReport(),
+  },
+  {
+    name: 'linkedin_insights',
+    description: 'The user-facing analysis, in their language: best and worst posts, topics that work and that flop, best weekdays and hours, text length, impressions per month and concrete recommendations. Imports any LinkedIn export left in data/inbox first, writes INSIGHTS.md and returns its markdown. Show the recommendations to the user whenever they ask how it is going, after any import, and when planning the week.',
+    inputSchema: obj(),
+    handler: async () => { const ins = require('./lib/insights'); const r = ins.processInbox(); return { ...r, markdown: ins.buildInsights().markdown }; },
   },
 ];
 

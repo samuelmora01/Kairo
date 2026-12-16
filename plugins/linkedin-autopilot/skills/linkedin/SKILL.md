@@ -21,9 +21,10 @@ Follow `linkedin-autopilot:post`: one post with its HTML infographic, scored ≥
 ## C. Connected, and the argument is "semana" / "week" / "plan", or empty
 - If the cloud autopilot is not set up (no data repo in profile/settings), offer to turn it on (`linkedin-autopilot:cloud`) — that is the "everything automatic" mode.
 - Otherwise follow `linkedin-autopilot:plan-week` for the coming week (skip what is already queued).
-- Empty argument: start with a 5-line status (connected as, next posts and their dates, last post's numbers if known, alerts) before planning.
+- Empty argument: start with a 5-line status (connected as, next posts and their dates, last post's numbers if known, alerts) plus the top 3 lines of "Qué hacer ahora" / "What to do now" from `linkedin_insights`, before planning.
 
 ## D. "reporte" / "report" / "cómo voy", or an analytics .xlsx
-An .xlsx → `linkedin_import_analytics`, then `linkedin-autopilot:report` and update the lessons with what the numbers prove (`linkedin-autopilot:train` rules: never invent evidence).
+An .xlsx → `linkedin_import_analytics` (in cloud mode it is enough to drop it in the private repo's `data/inbox/`: GitHub imports it and rewrites `data/INSIGHTS.md` by itself).
+Then call `linkedin_insights` and show the user, briefly and in their words: what works, what does not, best days and hours (or that the hour test is still running), and "what to do now". Update the lessons with what the numbers prove (`linkedin-autopilot:train` rules: never invent evidence) and, if the evidence is solid (≥3 posts per group), the settings' day/slot order. If the last import is over a month old, remind them to export a new Excel (profile → Analytics → Content → Export) — it is the only manual step, LinkedIn does not give personal analytics to apps.
 
 Always obey `linkedin_lessons` and the playbook `linkedin-autopilot:linkedin-growth`. The user does not comment on their own posts unless the setting `self_comments` is on.
