@@ -18,7 +18,7 @@ Goal: after this, `linkedin_learn list` + `voice-samples.md` + the history are e
    - LinkedIn's analytics export (`.xlsx` from profile → Analytics → Content → Export, Spanish or English) → `linkedin_import_analytics`: real impressions for every post plus totals and audience. Then run `linkedin_performance_report` and turn what it proves into lessons.
    - Screenshots of LinkedIn analytics → read the numbers off them.
    - A training pack (.json with `lessons` / `past_posts` / `profile_md`) → `linkedin_import_training`, then show the summary and the lessons and skip to step 6.
-   - Lots of old posts → also offer the LinkedIn export (`linkedin_import_archive`, see the setup skill).
+   - Lots of old posts → also offer the LinkedIn data export (`linkedin_import_archive`, see the setup skill): it has each post's text and exact time, and is joined to the analytics numbers by day, so topics and best hours show up in INSIGHTS.md.
    - Nothing → interview: their 3-5 best and 2-3 worst posts (text + impressions/reactions/comments + date if known), and what they think made the difference.
 3. Separate carefully, and ask when unsure:
    - **Published posts** (the final text that went live) → one `linkedin_add_past_post` each, with date, format, pillar tag, the numbers if known and the user's comments in `notes`. Drafts, rejected versions and the other assistant's suggestions are NOT published posts: don't add them.

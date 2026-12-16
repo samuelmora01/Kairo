@@ -496,6 +496,52 @@ test('insights: an export dropped in inbox is imported and INSIGHTS.md says what
   assert.strictEqual(ins.writeInsights().changed, false, 'same data, same file');
 });
 
+test('insights for a brand-new user: archive (text + hour, share ids) and export (numbers, activity ids) are joined by day', () => {
+  reset();
+  const ins = require('../lib/insights');
+  fs.writeFileSync(store.file('profile.md'), '# Profile\n- Language: english\n');
+  const empty = ins.buildInsights();
+  assert.strictEqual(empty.lang, 'en');
+  assert.match(empty.markdown, /No numbers yet[\s\S]*Get a copy of your data/, 'tells a new user how to feed it');
+  // Data archive: Shares.csv in UTC with share URNs.
+  const posts = [
+    ['2026-03-07 13:05:00', 'Kubernetes explained with a pizza shop. Pods, nodes and services in plain words for beginners.', 3000],
+    ['2026-03-14 13:40:00', 'Kubernetes mistakes I made in production and how to avoid every single one of them today.', 2800],
+    ['2026-03-21 13:10:00', 'Kubernetes cheat sheet: the twenty commands that cover most of my daily work as an engineer.', 3500],
+    ['2026-03-10 23:30:00', 'Some thoughts about motivation and discipline after a long week of meetings and deadlines.', 90],
+    ['2026-03-17 23:15:00', 'More thoughts about motivation: why routines beat inspiration for most people in tech.', 70],
+    ['2026-03-24 23:45:00', 'Motivation is overrated, a short reflection on habits and long-term careers in software.', 60],
+  ];
+  const dir = path.join(os.tmpdir(), `arch-${process.pid}`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, 'Shares.csv'), 'Date,ShareLink,ShareCommentary,SharedUrl,MediaUrl,Visibility\n' + posts.map(([d, t], i) => `${d},https://www.linkedin.com/feed/update/urn%3Ali%3Ashare%3A74000000000000000${i}/,"${t}",,,MEMBER_NETWORK`).join('\n'));
+  const xlsx = path.join(os.tmpdir(), `exp-${process.pid}.xlsx`);
+  const rows = posts.map(([d, , imp], i) => { const [y, m, dd] = d.slice(0, 10).split('-'); return [`https://www.linkedin.com/feed/update/urn:li:activity:75000000000000000${i}`, `${+m}/${+dd}/${y}`, imp]; });
+  fs.writeFileSync(xlsx, makeXlsx([{ name: 'TOP POSTS', rows: [['Top posts by impressions'], ['Post URL', 'Post publish date', 'Impressions'], ...rows] }]));
+  // Export first, archive later (the order a real user may follow).
+  const a = require('../lib/analytics').importAnalytics(xlsx);
+  assert.strictEqual(a.added_without_text, 6);
+  const r = require('../lib/archive').importArchive(dir);
+  assert.strictEqual(r.matched_with_analytics, 6, 'numbers joined to the posts with text');
+  const h = store.loadHistory();
+  assert.strictEqual(h.length, 6, 'no duplicates left');
+  assert.ok(h.every((x) => x.text && x.metrics.length && x.analytics_url && !x.time_unknown));
+  // Importing the same export again matches by the remembered activity URL.
+  const again = require('../lib/analytics').importAnalytics(xlsx);
+  assert.strictEqual(again.added_without_text, 0);
+  assert.strictEqual(again.updated, 6);
+  planner.saveSettings({ timezone: 'America/Bogota' });
+  const out = ins.buildInsights();
+  assert.ok(out.best_topics.includes('kubernetes'), 'topics found in the text, no tags needed');
+  assert.ok(out.weak_topics.includes('motivation'));
+  planner.saveSettings({ timezone: 'America/Bogota' });
+  const out2 = ins.buildInsights();
+  assert.match(out2.markdown, /## Hours\n\n\| Hour \| Posts \| Median \|\n\|---\|---:\|---:\|\n\| 05:00–09:59 \| 3 \| 3,000 \|\n\| 18:00–22:59 \| 3 \| 70 \|/, 'hour ranges from the archive (UTC → Bogotá)');
+  assert.ok(out.recommendations.some((x) => /Post between 05:00 and 09:59/.test(x)), out.recommendations.join(' / '));
+  assert.match(out.markdown, /Only 6 posts|What does not/);
+  fs.rmSync(dir, { recursive: true, force: true }); fs.unlinkSync(xlsx);
+});
+
 test('infographic: one page PDF with cards, rejects empty specs', () => {
   reset();
   const { makeInfographic } = require('../lib/carousel');

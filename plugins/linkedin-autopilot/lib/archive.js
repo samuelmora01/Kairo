@@ -63,12 +63,16 @@ function importArchive(p) {
     added++;
   }
   store.writeJson('history.json', history);
+  // Numbers imported earlier from the analytics export now get their text and exact hour.
+  const merged = require('./analytics').mergeOrphans();
+  let insights = null;
+  try { insights = require('./insights').writeInsights(); } catch { /* optional */ }
 
   // Voice reference: the 12 most substantial recent posts.
   const samples = posts.sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 40).sort((a, b) => b.text.length - a.text.length).slice(0, 12);
   const md = `# Voice samples (imported ${new Date().toISOString().slice(0, 10)})\n\nReal posts by the user. Match their vocabulary, sentence length, tone and formatting — not their topics.\n\n` + samples.map((s, i) => `## Sample ${i + 1} (${s.date || 'undated'})\n\n${s.text}\n`).join('\n');
   fs.writeFileSync(store.file('voice-samples.md'), md);
-  return { found: posts.length, added_to_history: added, voice_samples: samples.length, voice_file: store.file('voice-samples.md') };
+  return { found: posts.length, added_to_history: added, voice_samples: samples.length, voice_file: store.file('voice-samples.md'), matched_with_analytics: merged, insights };
 }
 
 module.exports = { importArchive, parseCsv };

@@ -125,6 +125,22 @@ function importAnalytics(file) {
     const id = postId(h.url) || (h.post_urn && (h.post_urn.match(/(\d{15,})$/) || [])[1]);
     if (id) byId.set(id, h);
     if (h.url) byId.set(h.url, h);
+    if (h.analytics_url) { byId.set(h.analytics_url, h); const a = postId(h.analytics_url); if (a) byId.set(a, h); }
+  }
+  // The export's URLs carry the *activity* id, while posts published through the API or listed in
+  // the data archive (Shares.csv) carry the *share* id — different numbers for the same post. So when
+  // the id does not match, fall back to the publication day: if exactly one known post (with text)
+  // was published that local day and has no export numbers yet, it is that post. This is what gives
+  // a brand-new user topics and exact hours for the numbers in the export.
+  const tz = require('./planner').settings().timezone;
+  const localDay = (iso) => { const l = require('./planner').localParts(new Date(iso), tz); return `${l.y}-${String(l.m).padStart(2, '0')}-${String(l.d).padStart(2, '0')}`; };
+  const claimed = new Set();
+  const fromExport = (h) => (h.metrics || []).some((m) => m.source === 'linkedin-export');
+  function byDay(date) {
+    if (!date) return null;
+    const day = date.toISOString().slice(0, 10);
+    const c = history.filter((h) => !h.from_analytics && h.published_at && (h.text || '').trim() && !claimed.has(h) && !fromExport(h) && localDay(h.published_at) === day);
+    return c.length === 1 ? c[0] : null;
   }
   const at = new Date().toISOString();
   let matched = 0;
@@ -133,13 +149,17 @@ function importAnalytics(file) {
     if (p.impressions === undefined) continue;
     const metrics = { at, source: 'linkedin-export' };
     for (const k of ['impressions', 'engagements', 'reactions', 'comments', 'reposts', 'saves', 'sends', 'followers_gained', 'profile_views', 'members_reached']) if (p[k] !== undefined) metrics[k] = p[k];
-    const h = byId.get(postId(p.url)) || byId.get(p.url);
+    let h = byId.get(postId(p.url)) || byId.get(p.url);
+    if (h && h.from_analytics) { const better = byDay(p.date); if (better) { history.splice(history.indexOf(h), 1); better.metrics = [...(better.metrics || []), ...(h.metrics || [])]; h = better; } }
+    if (!h) h = byDay(p.date);
     if (h) {
+      claimed.add(h);
+      if (h.url !== p.url && !h.analytics_url) h.analytics_url = p.url;
       const last = (h.metrics || []).at(-1);
       const same = last && ['impressions', 'engagements', 'reactions', 'comments'].every((k) => last[k] === metrics[k]);
       if (!same) { h.metrics = [...(h.metrics || []), metrics]; }
       if (!h.url) h.url = p.url;
-      if (!h.format && p.format) h.format = p.format;
+      if ((!h.format || h.format === 'text') && p.format) h.format = p.format;
       matched++;
     } else {
       history.push({ imported: true, from_analytics: true, local_id: 'li-' + (postId(p.url) || added), url: p.url, published_at: p.date ? p.date.toISOString() : null, time_unknown: true, format: p.format || 'image', tags: [], text: '', hook: hookFromUrl(p.url), metrics: [metrics] });
@@ -147,10 +167,38 @@ function importAnalytics(file) {
     }
   }
   store.writeJson('history.json', history);
+  mergeOrphans();
   store.writeJson('analytics.json', { imported_at: at, file: require('path').basename(file), totals, audience });
   let insights = null;
   try { insights = require('./insights').writeInsights(); } catch { /* report still useful without it */ }
   return { posts_in_export: posts.size, updated: matched, added_without_text: added, totals, insights, note: added ? 'Posts not in the history were added with their numbers but no text; add the text with linkedin_add_past_post if you have it.' : undefined };
 }
 
-module.exports = { importAnalytics, postId, parseDate };
+/**
+ * Posts that came only from the analytics export (numbers, no text, no hour) are merged into the
+ * post with text published that same local day, when there is exactly one — e.g. after the data
+ * archive (Shares.csv) is imported after the export. Returns how many were merged.
+ */
+function mergeOrphans() {
+  const planner = require('./planner');
+  const tz = planner.settings().timezone;
+  const history = store.loadHistory();
+  const localDay = (iso) => { const l = planner.localParts(new Date(iso), tz); return `${l.y}-${String(l.m).padStart(2, '0')}-${String(l.d).padStart(2, '0')}`; };
+  const fromExport = (h) => (h.metrics || []).some((m) => m.source === 'linkedin-export');
+  let merged = 0;
+  for (const o of history.filter((h) => h.from_analytics && h.published_at)) {
+    const day = new Date(o.published_at).toISOString().slice(0, 10);
+    const c = history.filter((h) => !h.from_analytics && h.published_at && (h.text || '').trim() && !fromExport(h) && localDay(h.published_at) === day);
+    if (c.length !== 1) continue;
+    const h = c[0];
+    h.metrics = [...(h.metrics || []), ...(o.metrics || [])];
+    if (o.url && h.url !== o.url) h.analytics_url = o.url;
+    if ((!h.format || h.format === 'text') && o.format) h.format = o.format;
+    history.splice(history.indexOf(o), 1);
+    merged++;
+  }
+  if (merged) store.writeJson('history.json', history);
+  return merged;
+}
+
+module.exports = { importAnalytics, mergeOrphans, postId, parseDate };
