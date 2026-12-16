@@ -751,3 +751,74 @@ test('first comment: a just-created post that LinkedIn cannot comment on yet is 
   assert.ok(r3.follow_up_comments.some((x) => x.kind === 'first_comment_retry' && x.ok), JSON.stringify(r3));
   assert.strictEqual(hb().first_comment_retry.status, 'done');
 });
+
+test('job applications: checked, sent by SMTP with the CV attached, one at a time, never twice to a company', async () => {
+  const net = require('node:net');
+  const store = require('../lib/store');
+  const planner = require('../lib/planner');
+  const jobs = require('../lib/jobs');
+  const got = [];
+  const smtp = net.createServer((s) => {
+    let mode = 'cmd'; let data = '';
+    s.write('220 fake ESMTP\r\n');
+    s.on('data', (d) => {
+      const txt = d.toString('utf8');
+      if (mode === 'data') {
+        data += txt;
+        if (data.endsWith('\r\n.\r\n')) { got.push(data); mode = 'cmd'; s.write('250 2.0.0 OK queued\r\n'); }
+        return;
+      }
+      for (const line of txt.split('\r\n').filter(Boolean)) {
+        if (/^EHLO/.test(line)) s.write('250-fake\r\n250 AUTH PLAIN\r\n');
+        else if (/^AUTH PLAIN/.test(line)) s.write(Buffer.from(line.slice(11), 'base64').toString() === '\0ana@example.com\0abcdefghijklmnop' ? '235 ok\r\n' : '535 5.7.8 bad credentials\r\n');
+        else if (/^(MAIL|RCPT)/.test(line)) s.write('250 ok\r\n');
+        else if (line === 'DATA') { mode = 'data'; data = ''; s.write('354 go\r\n'); }
+        else if (line === 'QUIT') { s.write('221 bye\r\n'); s.end(); }
+      }
+    });
+  });
+  await new Promise((r) => smtp.listen(0, '127.0.0.1', r));
+  const env = { SMTP_USER: 'ana@example.com', SMTP_PASSWORD: 'abcd efgh ijkl mnop', SMTP_HOST: '127.0.0.1', SMTP_PORT: String(smtp.address().port), SMTP_SECURE: 'false', SMTP_STARTTLS: '0' };
+  try {
+    planner.saveSettings({ timezone: 'America/Bogota' });
+    fs.mkdirSync(path.join(store.dataDir(), 'jobs'), { recursive: true });
+    fs.writeFileSync(path.join(store.dataDir(), 'jobs', 'Hoja de vida - Ana Pérez.pdf'), '%PDF-1.4 fake cv');
+    jobs.saveConfig({ cv: 'jobs/Hoja de vida - Ana Pérez.pdf', name: 'Ana Pérez' });
+    const letter = (c) => `Hola equipo de ${c},\n\nVi la vacante de QA Tester Junior remoto y quiero postularme. En mi experiencia ejecuté pruebas funcionales, de regresión y re-test sobre aplicaciones web, reporté defectos con pasos para reproducir y evidencia, y automaticé casos con Selenium WebDriver. También manejo SQL para validar datos y trabajo con Git y Scrum, que son parte de lo que piden.\n\nMe interesa ${c} por sus proyectos de software a la medida. Tengo disponibilidad inmediata.\n\nAdjunto mi hoja de vida.\n\nAna Pérez\n+57 300 000 0000`;
+    const a = jobs.addApplication({ company: 'Acme S.A.S.', role: 'QA Tester Junior', to: 'talento@acme.example', subject: 'Postulación QA Tester Junior — Ana Pérez', body: letter('Acme'), url: 'https://example.com/o/1' });
+    assert.strictEqual(a.status, 'queued');
+    assert.throws(() => jobs.addApplication({ company: 'ACME SAS', role: 'Dev', to: 'rrhh@acme.example', subject: 'x', body: letter('Acme') }), /already applied/);
+    assert.throws(() => jobs.addApplication({ company: 'Beta', role: 'QA', to: 'jobs@beta.example', subject: 'Postulación', body: letter('[Empresa]') }), /placeholder/);
+    const p = jobs.addApplication({ company: 'Gamma', role: 'QA Automation', url: 'https://example.com/o/2', subject: 'Postulación QA Automation — Ana Pérez', body: letter('Gamma') });
+    assert.strictEqual(p.status, 'manual');
+    jobs.addApplication({ company: 'Delta', role: 'QA Tester', to: 'empleo@delta.example', subject: 'Postulación QA Tester — Ana Pérez', body: letter('Delta') });
+
+    // Without credentials: nothing sent, everything listed to do by hand.
+    const none = await jobs.sendDue({ now: new Date('2026-12-16T15:00:00Z') });
+    assert.ok(none.no_smtp);
+    const pend = fs.readFileSync(path.join(store.dataDir(), 'jobs', 'PENDIENTES.md'), 'utf8');
+    assert.match(pend, /Gamma/); assert.match(pend, /talento@acme\.example/);
+
+    Object.assign(process.env, env);
+    // Outside working hours (Bogotá 23:00 on a Wednesday): waits.
+    assert.match((await jobs.sendDue({ now: new Date('2026-12-17T04:00:00Z') })).waiting, /outside/);
+    const wed10 = new Date('2026-12-16T15:00:00Z'); // 10:00 in Bogotá
+    const r1 = await jobs.sendDue({ now: wed10 });
+    assert.strictEqual(r1.sent, 1, JSON.stringify(r1));
+    assert.strictEqual(got.length, 1);
+    assert.match(got[0], /Subject: =\?UTF-8\?B\?/);
+    assert.match(got[0], /To: <talento@acme\.example>/);
+    assert.match(got[0], /Content-Type: application\/pdf/);
+    assert.ok(got[0].includes(Buffer.from('%PDF-1.4 fake cv').toString('base64')), 'CV attached');
+    // Right after: spacing between emails.
+    assert.match((await jobs.sendDue({ now: new Date(Date.now() + 60000) })).waiting || '', /spacing/);
+    // A wrong password stops everything and keeps the application queued.
+    process.env.SMTP_PASSWORD = 'wrong-password-123';
+    const bad = await jobs.sendDue({ now: new Date(Date.now() + 3600000), force: true });
+    assert.ok(bad.auth_failed, JSON.stringify(bad));
+    assert.strictEqual(jobs.load().find((x) => x.company === 'Delta').status, 'queued');
+  } finally {
+    for (const k of Object.keys(env)) delete process.env[k];
+    smtp.close();
+  }
+});

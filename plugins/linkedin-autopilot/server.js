@@ -242,6 +242,19 @@ const tools = [
     },
   },
   {
+    name: 'linkedin_job_application',
+    description: 'Job hunting: queue one application written for one real offer. channel "email" (to = the recruiter address published in the offer or on the company careers page: sent automatically with the CV attached, a few per day in working hours, when SMTP_USER / SMTP_PASSWORD are set) or "portal" (url of the offer; the user applies there with the letter ready, listed in jobs/PENDIENTES.md). The letter (body, 120-250 words, in the offer\'s language) must be specific to that company and role and only claim what the CV says. Refuses duplicates (same company/email within 90 days, same url), placeholders and missing CV. Configure once with action "config".',
+    inputSchema: obj({ action: { type: 'string', enum: ['add', 'list', 'config', 'update', 'send_due'], description: 'add (default), list, config, update (status of one), send_due' }, company: { type: 'string' }, role: { type: 'string' }, channel: { type: 'string', enum: ['email', 'portal'] }, to: { type: 'string', description: 'Recruiter email (channel email)' }, url: { type: 'string', description: 'The offer' }, subject: { type: 'string', description: 'e.g. "Postulación QA Tester Junior — Ana Pérez"' }, body: { type: 'string', description: 'The email / cover letter, plain text, signed with the name and phone from the CV' }, match: { type: 'string', description: 'Why it fits (requirements met), for the log' }, notes: { type: 'string' }, id: { type: 'string', description: 'update: the application id' }, status: { type: 'string', description: 'update: applied, interview, rejected, cancelled…' }, cv: { type: 'string', description: 'config: CV path relative to the data folder' }, name: { type: 'string', description: 'config: sender name' }, daily_limit: { type: 'number', description: 'config: emails per day (default 5)' }, dry_run: { type: 'boolean' } }),
+    handler: async ({ action = 'add', id, status, cv, name, daily_limit, dry_run, ...a }) => {
+      const j = require('./lib/jobs');
+      if (action === 'list') return j.summary();
+      if (action === 'config') return j.saveConfig(Object.fromEntries(Object.entries({ cv, name, daily_limit }).filter(([, v]) => v !== undefined)));
+      if (action === 'update') return j.updateApplication(id, { status });
+      if (action === 'send_due') return j.sendDue({ dry: dry_run });
+      return j.addApplication(a);
+    },
+  },
+  {
     name: 'linkedin_generate_image',
     description: 'Generate an eye-catching picture with AI (Google Gemini image model; needs GEMINI_API_KEY, ~US$0.04 per image). By default it asks for NO text in the picture: put headlines and commands on top with linkedin_make_poster / linkedin_make_infographic so they are spelled exactly. Describe subject, setting, mood and colours; one clear focal point.',
     inputSchema: obj({ prompt: { type: 'string' }, use: { type: 'string', enum: ['background', 'hero', 'full'], description: 'background: text will go on its lower part (default); hero: wide banner; full: the picture is the whole post' }, aspect_ratio: { type: 'string', description: '4:5 (default), 1:1, 16:9…' }, allow_text: { type: 'boolean', description: 'Let the model draw short words itself (may misspell)' }, output: { type: 'string', description: 'Absolute path' } }, ['prompt']),

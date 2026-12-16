@@ -28,6 +28,8 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}             # paid AI designs (optional)
       GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}                       # job applications by email (optional)
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}               # Gmail: an app password
       LINKEDIN_AUTOPILOT_HOME: ${{ github.workspace }}/data
       PLUGIN_REPO: ${{ vars.LINKEDIN_AUTOPILOT_PLUGIN_REPO || 'samuelmora01/linkedin-autopilot' }}
     steps:
@@ -45,6 +47,10 @@ jobs:
           fi
       - name: Publish due posts and follow-up comments
         run: node .plugin/plugins/linkedin-autopilot/cli.js publish-due
+      - name: Send job applications (a few per day, working hours)
+        continue-on-error: true
+        run: |
+          if [ -f data/jobs/applications.json ]; then node .plugin/plugins/linkedin-autopilot/cli.js jobs-send; fi
       - name: Save the queue and history
         if: always()
         run: |

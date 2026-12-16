@@ -41,6 +41,7 @@ function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'sam
 
   put('.github/workflows/linkedin-autopilot.yml', tpl('workflow.yml'));
   put('WEEKLY_WRITER.md', tpl('weekly-writer.md').replaceAll('__DATA_REPO__', dataRepo).replaceAll('__PLUGIN_REPO__', pluginRepo));
+  put('JOB_HUNTER.md', tpl('job-hunter.md').replaceAll('__DATA_REPO__', dataRepo).replaceAll('__PLUGIN_REPO__', pluginRepo));
   put('.gitignore', 'credentials.json\ndata/credentials.json\n*.tmp\nnode_modules/\n', false);
   put('data/media/.gitkeep', '', false);
   put('data/inbox/done/.gitkeep', '', false);

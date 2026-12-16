@@ -38,6 +38,9 @@ Usage:
   linkedin-autopilot design spec.json [--out img]   Full AI infographic in your style, proofread (falls back to the exact-text design)
   linkedin-autopilot poster spec.json [--out img]   AI picture + exact headline on it ({ image_prompt, title, subtitle, kicker, footer })
   linkedin-autopilot render-html design.html [--out x.png] [--scale 2]   Draw an HTML design (design kit + fonts) to a 1080×1620 PNG with Chrome. Free, no key
+  linkedin-autopilot jobs | jobs-config --cv <file> --name "Ana Pérez" [--daily-limit 5] [--hours 08:00-18:00]
+  linkedin-autopilot jobs-add <applications.json> | jobs-send [--dry] | jobs-done <id> [--status applied|interview|rejected]
+  linkedin-autopilot smtp-test [--to me@x.com]   Job applications by email (SMTP_USER / SMTP_PASSWORD, Gmail: app password)
   linkedin-autopilot generate-image "prompt" [--out art.png] [--aspect 4:5] [--use background|hero|full] [--allow-text]   Needs GEMINI_API_KEY
   linkedin-autopilot render-pending [--dry]   Generate the pictures of queued posts that carry "render" (cloud step)
   linkedin-autopilot import-analytics <export.xlsx>   Load LinkedIn's Analytics → Content export (real impressions per post)
@@ -182,6 +185,35 @@ async function main() {
     case 'render-html': {
       const file = path.resolve(args._[1]);
       return print(require('./lib/htmldesign').renderHtml({ file, output: args.out ? path.resolve(args.out) : file.replace(/\.html?$/i, '.png'), scale: Number(args.scale) || 1 }));
+    }
+    case 'jobs':
+      return print(require('./lib/jobs').summary());
+    case 'jobs-config': {
+      const patch = {};
+      if (args.cv) patch.cv = args.cv;
+      if (args.name) patch.name = args.name;
+      if (args['daily-limit']) patch.daily_limit = Number(args['daily-limit']);
+      if (args.hours) patch.hours = String(args.hours).split('-');
+      return print(require('./lib/jobs').saveConfig(patch));
+    }
+    case 'jobs-add': {
+      const j = require('./lib/jobs');
+      const raw = JSON.parse(fs.readFileSync(args._[1], 'utf8'));
+      const out = [];
+      for (const a of Array.isArray(raw) ? raw : [raw]) { try { out.push({ ok: true, ...j.addApplication(a) }); } catch (e) { out.push({ ok: false, company: a.company, error: e.message }); } }
+      print(out.map(({ body, ...x }) => x));
+      if (out.some((x) => !x.ok)) process.exitCode = 1;
+      return;
+    }
+    case 'jobs-send':
+      return print(await require('./lib/jobs').sendDue({ dry: !!args.dry, force: !!args.force }));
+    case 'jobs-done':
+      return print(require('./lib/jobs').updateApplication(args._[1], { status: args.status || 'applied' }));
+    case 'smtp-test': {
+      const m = require('./lib/mailer');
+      const cfg = m.smtpConfig();
+      if (!cfg) throw new Error('Set SMTP_USER and SMTP_PASSWORD first.');
+      return print(await m.sendMail({ to: args.to || cfg.user, subject: 'linkedin-autopilot: prueba de correo', text: 'Si lees esto, el envío de postulaciones funciona.' }, cfg));
     }
     case 'generate-image':
       return print(await require('./lib/imagegen').generateImage({ prompt: args._.slice(1).join(' '), output: args.out, aspect_ratio: args.aspect, use: args.use, text: !!args['allow-text'], model: args.model }));

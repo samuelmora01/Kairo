@@ -60,6 +60,7 @@ You can also just ask, for example: *"turn this article into a carousel and sche
 - **Optional AI art**: if you want illustrations drawn by an image model, add a free Cloudflare Workers AI token (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`) or a Gemini key (`GEMINI_API_KEY`) as secrets; then `ai`, `poster` and `infographic` designs (proofread, with exact-text fallback) are available too. Nothing needs them.
 - **Learns from LinkedIn's real numbers**: once a month upload LinkedIn's analytics export (`.xlsx`, Analytics → Content → Export) to `data/inbox/`. The next weekly run imports the impressions of every post, adds and removes lessons with that evidence, and archives the file.
 - **Format experiment**: `data/experiment.json` alternates a PDF carousel and a single infographic image for cheat-sheets, then records the winner as a lesson.
+- **Job hunt (new)**: `/linkedin-autopilot:job-hunt` finds real offers that match your CV, writes a specific letter for each one (only what your CV says) and sends it by email with your CV attached — a few per day, in working hours, never twice to the same company. Portal offers are left ready in `data/jobs/PENDIENTES.md` for you to apply in a minute. Sending needs two secrets, `SMTP_USER` and `SMTP_PASSWORD` (for Gmail an [app password](https://myaccount.google.com/apppasswords), never your normal password); `JOB_HUNTER.md` runs it as a scheduled task.
 - Approval mode in `profile.md`: `autopilot`, `veto` (posts go out unless you delete them from `data/queue.json`) or `review`.
 
 ### Fully automatic, on your computer
@@ -120,7 +121,7 @@ claude plugin validate ./plugins/linkedin-autopilot
 claude --plugin-dir ./plugins/linkedin-autopilot
 ```
 
-The 29 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel and infographic PDF validity, AI pictures (Gemini request, PNG decoding, full AI designs with proofreading and fallback, render-pending, never publishing a post without its picture), archive import, LinkedIn's analytics export (Spanish and English), training lessons, the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher, the setup page and the MCP protocol.
+The 30 end-to-end tests run against a fake LinkedIn API. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel and infographic PDF validity, AI pictures (Gemini request, PNG decoding, full AI designs with proofreading and fallback, render-pending, never publishing a post without its picture), archive import, LinkedIn's analytics export (Spanish and English), training lessons, the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher, the setup page and the MCP protocol.
 
 ## License
 
