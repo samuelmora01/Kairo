@@ -101,7 +101,7 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--mut)}.hide{display:non
 <button id="save" class="big" data-t="save"></button><div class="msg" id="savemsg"></div></section>
 
 <section class="step hide" id="fin"><h2><span class="n">✓</span><span data-t="fin"></span></h2><p data-t="finp"></p>
-<p><code>/linkedin-autopilot:post</code> <span data-t="ex1"></span></p><p><code>/linkedin-autopilot:plan-week</code> <span data-t="ex2"></span></p></section>
+<p><code>/linkedin-autopilot:linkedin &lt;idea&gt;</code> <span data-t="ex1"></span></p><p><code>/linkedin-autopilot:jobs</code> <span data-t="ex2"></span></p></section>
 </main><script>
 const K=${JSON.stringify(key)};
 const T={es:{title:'Conecta LinkedIn en 3 minutos',sub:'Sigue los pasos en orden. Tu token se guarda solo en este ordenador.',
@@ -111,7 +111,7 @@ s3:'Genera tu token y pégalo aquí',s3p:'Elige tu app, marca estos 4 permisos, 
 s4:'Tu perfil (30 segundos)',role:'¿A qué te dedicas?',roleph:'Ej: desarrollador full stack, 3 años con React y Node',topics:'¿De qué vas a hablar? (2-4 temas)',topicsph:'Ej: herramientas de IA, Git, buenas prácticas, carrera tech',audience:'¿Quién quieres que te lea?',audienceph:'Ej: desarrolladores junior y estudiantes',
 lang:'Idioma de los posts',perweek:'Posts por semana',approval:'Antes de publicar',review:'Enséñamelos y yo apruebo',auto:'Publica solo (piloto automático)',tz:'Zona horaria',autopub:'Publicar los posts programados automáticamente (el ordenador debe estar encendido)',
 gem:'Imágenes con IA gratis (opcional)',gemp:'Crea una cuenta gratis de Cloudflare y un token con la plantilla "Workers AI": el plugin genera la ilustración de cada post gratis (cupo diario). El Account ID sale en tu panel de Cloudflare.',cf1:'1. Crear cuenta gratis',cf2:'2. Crear token (plantilla Workers AI)',save:'Guardar y terminar',
-fin:'¡Listo!',finp:'Vuelve a Claude y prueba:',ex1:'una idea → post listo para publicar',ex2:'la semana entera, programada',
+fin:'¡Listo!',finp:'Vuelve a Claude y prueba:',ex1:'una idea → post listo para publicar',ex2:'busca empleo y envía tu hoja de vida',
 conn:'Conectado como ',saving:'Guardando…',saved:'Guardado',needtok:'Primero conecta tu token (paso 3).',checking:'Comprobando…'},
 en:{title:'Connect LinkedIn in 3 minutes',sub:'Follow the steps in order. Your token is saved only on this computer.',
 s1:'Create your app (free)',s1p:'Any name. LinkedIn asks you to link a Company Page: any page you admin works, or create one in a minute (only used for the app; posts go to your personal profile). Upload any logo and accept.',s1b:'Create the app',s1c:'Create a page',
@@ -120,7 +120,7 @@ s3:'Generate your token and paste it here',s3p:'Pick your app, tick these 4 scop
 s4:'Your profile (30 seconds)',role:'What do you do?',roleph:'e.g. full stack developer, 3 years with React and Node',topics:'What will you post about? (2-4 topics)',topicsph:'e.g. AI tools, Git, best practices, tech careers',audience:'Who should read you?',audienceph:'e.g. junior developers and students',
 lang:'Post language',perweek:'Posts per week',approval:'Before publishing',review:'Show me, I approve',auto:'Publish on its own (autopilot)',tz:'Timezone',autopub:'Publish scheduled posts automatically (computer must be on)',
 gem:'Free AI pictures (optional)',gemp:'Create a free Cloudflare account and a token with the "Workers AI" template: the plugin draws each post\'s illustration for free (daily allowance). The Account ID is on your Cloudflare dashboard.',cf1:'1. Create a free account',cf2:'2. Create a token (Workers AI template)',save:'Save and finish',
-fin:'Done!',finp:'Go back to Claude and try:',ex1:'an idea → a post ready to publish',ex2:'the whole week, scheduled',
+fin:'Done!',finp:'Go back to Claude and try:',ex1:'an idea → a post ready to publish',ex2:'job hunt: finds offers and sends your CV',
 conn:'Connected as ',saving:'Saving…',saved:'Saved',needtok:'Connect your token first (step 3).',checking:'Checking…'}};
 const L=(navigator.language||'es').startsWith('es')?'es':'en';const t=T[L];
 document.querySelectorAll('[data-t]').forEach(e=>e.textContent=t[e.dataset.t]);document.querySelectorAll('[data-ph]').forEach(e=>e.placeholder=t[e.dataset.ph]);

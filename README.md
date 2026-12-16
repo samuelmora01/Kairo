@@ -30,28 +30,26 @@ claude plugin marketplace add samuelmora01/linkedin-autopilot && claude plugin i
 
 In the VS Code extension: type `/plugins`, add `samuelmora01/linkedin-autopilot` under **Marketplaces** and install **linkedin-autopilot** from **Plugins**. You need Node.js 18 or later.
 
-**2. Connect LinkedIn.** Open Claude: it offers to connect it by itself (or type `/linkedin-autopilot:setup`). A page opens and walks you through it, with a button for each LinkedIn screen: create the free app, add 2 products, paste your token (checked at once, never goes through the chat) and fill in your profile in 30 seconds.
+**2. Type `/linkedin-autopilot:linkedin`.** The first time it connects LinkedIn, learns your style and turns on the autopilot. A page opens and walks you through it, with a button for each LinkedIn screen: create the free app, add 2 products, paste your token (checked at once, never goes through the chat) and fill in your profile in 30 seconds.
 
-**3. Post.** Type `/linkedin-autopilot:post` and your idea, for example `/linkedin-autopilot:post 5 Git commands every junior should know`.
+**3. Done.** From then on posts are written, designed and published on their own. Want a specific post? `/linkedin-autopilot:linkedin 5 Git commands every junior should know`. Looking for a job? `/linkedin-autopilot:jobs`.
 
 LinkedIn access lasts 60 days. To renew it you repeat step 2, which takes a minute, and the plugin warns you 7 days before.
 
 ## Use
 
+Two commands, use one or both:
+
 | Command | What it does |
 |---|---|
-| `/linkedin-autopilot:post <idea>` | One post: 2 hook options, the right format (text, carousel or image), scored, then published or scheduled after you approve |
-| `/linkedin-autopilot:plan-week [n] [autopilot]` | Writes a whole week (stories, carousels, opinions, proof) and queues it at the best slots |
-| `/linkedin-autopilot:report` | Logs your numbers and gives you 3 concrete changes for next week |
-| `/linkedin-autopilot:train [posts, chat, notes, pack.json]` | Teaches it what works for *you*: saves your real posts with their numbers, your voice and concrete lessons that every future post follows. Also loads a ready-made training pack (`linkedin-autopilot train pack.json`) |
-| `/linkedin-autopilot:cloud` | Sets up the 24/7 cloud autopilot (below) |
-| `/linkedin-autopilot:setup` | Connect, reconnect, voice import, scheduler |
+| `/linkedin-autopilot:linkedin` | **Posts.** First time: connects LinkedIn, learns your style from past posts and turns on the autopilot (written, designed and published by itself). Then: `… <idea>` writes that post, `… semana` plans the week, `… reporte` shows what works, an analytics `.xlsx` teaches it your real numbers |
+| `/linkedin-autopilot:jobs` | **Job hunt.** First time: your CV, what job you want, email sending and the automatic search. Then: searches now, `… estado` shows what was sent, `… <company> me llamó` records answers and helps you prepare the interview |
 
 You can also just ask, for example: *"turn this article into a carousel and schedule it for Tuesday morning"*.
 
 ### Fully automatic, in the cloud (no computer needed)
 
-`/linkedin-autopilot:cloud` (or `linkedin-autopilot init-cloud <folder> --repo you/private-repo`) turns a **private** GitHub repository into your autopilot:
+`/linkedin-autopilot:linkedin` sets it up the first time (or `linkedin-autopilot init-cloud <folder> --repo you/private-repo`) turns a **private** GitHub repository into your autopilot:
 
 - **GitHub Actions** (free) publishes the queue every 20 minutes. By default it never comments on your own posts (you reply to people yourself); turn on `self_comments` in the settings if you want an automatic first comment and a follow-up ~2.5 h later. It always runs the latest plugin version.
 - A **weekly Claude scheduled task** follows `WEEKLY_WRITER.md`: it reads your lessons and results, writes the week (cheat-sheet carousels included), checks every post (score ≥ 85, no duplicates, real facts) and queues it.
@@ -60,7 +58,7 @@ You can also just ask, for example: *"turn this article into a carousel and sche
 - **Optional AI art**: if you want illustrations drawn by an image model, add a free Cloudflare Workers AI token (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`) or a Gemini key (`GEMINI_API_KEY`) as secrets; then `ai`, `poster` and `infographic` designs (proofread, with exact-text fallback) are available too. Nothing needs them.
 - **Learns from LinkedIn's real numbers**: once a month upload LinkedIn's analytics export (`.xlsx`, Analytics → Content → Export) to `data/inbox/`. The next weekly run imports the impressions of every post, adds and removes lessons with that evidence, and archives the file.
 - **Format experiment**: `data/experiment.json` alternates a PDF carousel and a single infographic image for cheat-sheets, then records the winner as a lesson.
-- **Job hunt (new)**: `/linkedin-autopilot:job-hunt` finds real offers that match your CV, writes a specific letter for each one (only what your CV says) and sends it by email with your CV attached — a few per day, in working hours, never twice to the same company. Portal offers are left ready in `data/jobs/PENDIENTES.md` for you to apply in a minute. Sending needs two secrets, `SMTP_USER` and `SMTP_PASSWORD` (for Gmail an [app password](https://myaccount.google.com/apppasswords), never your normal password); `JOB_HUNTER.md` runs it as a scheduled task.
+- **Job hunt (new)**: `/linkedin-autopilot:jobs` finds real offers that match your CV, writes a specific letter for each one (only what your CV says) and sends it by email with your CV attached — a few per day, in working hours, never twice to the same company. Portal offers are left ready in `data/jobs/PENDIENTES.md` for you to apply in a minute. Sending needs two secrets, `SMTP_USER` and `SMTP_PASSWORD` (for Gmail an [app password](https://myaccount.google.com/apppasswords), never your normal password); `JOB_HUNTER.md` runs it as a scheduled task.
 - Approval mode in `profile.md`: `autopilot`, `veto` (posts go out unless you delete them from `data/queue.json`) or `review`.
 
 ### Fully automatic, on your computer
@@ -68,7 +66,7 @@ You can also just ask, for example: *"turn this article into a carousel and sche
 The scheduler publishes the queue every 10 minutes. To have the week written by itself too, add a weekly job:
 
 ```bash
-5 7 * * 1 claude -p "/linkedin-autopilot:plan-week autopilot" --allowedTools "mcp__plugin_linkedin-autopilot_linkedin__*,Read,Write"
+5 7 * * 1 claude -p "/linkedin-autopilot:linkedin semana" --allowedTools "mcp__plugin_linkedin-autopilot_linkedin__*,Read,Write"
 ```
 
 ## CLI
@@ -104,7 +102,7 @@ It is built from LinkedIn's official documentation:
 
 - Self-serve apps can't read personal-profile analytics, so you type the numbers in (`report` makes it a one-minute job).
 - The API can't schedule member posts, hence the queue: published by your OS scheduler (computer on) or by GitHub Actions (cloud setup).
-- Self-serve apps can't read comments or the feed, so replying to comments stays with you. Every month you can export Analytics → Content and give the `.xlsx` to `/linkedin-autopilot:report` (or drop it in `data/inbox/` in cloud mode): it is read without any dependency.
+- Self-serve apps can't read comments or the feed, so replying to comments stays with you. Every month you can export Analytics → Content and give the `.xlsx` to `/linkedin-autopilot:linkedin` (or drop it in `data/inbox/` in cloud mode): it is read without any dependency.
 - Video captions and thumbnails are not uploaded yet.
 
 ## Development

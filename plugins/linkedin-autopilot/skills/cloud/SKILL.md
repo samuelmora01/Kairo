@@ -1,6 +1,7 @@
 ---
 name: cloud
-description: Set up the 24/7 cloud autopilot — a private GitHub repository where GitHub Actions publishes the queue and follow-up comments every 20 minutes (no computer needed) and a weekly scheduled Claude task writes the next posts from the user's lessons. Use for "make it run by itself", "without my computer", "autopilot in the cloud", or when the user's computer can't stay on.
+user-invocable: false
+description: Set up the 24/7 cloud autopilot — a private GitHub repository where GitHub Actions publishes the queue every 20 minutes (no computer needed) and a weekly scheduled Claude task writes the next posts from the user's lessons. Use for "make it run by itself", "without my computer", "autopilot in the cloud", or when the user's computer can't stay on.
 ---
 
 # Cloud autopilot
@@ -14,5 +15,5 @@ How it works: the user's **private** repo holds `data/` (queue, lessons, history
    - secret `LINKEDIN_ACCESS_TOKEN` (their token — they paste it there, never in the chat),
    - variable `LINKEDIN_TOKEN_EXPIRES_AT` (e.g. `2027-02-13`), so the workflow fails and GitHub emails them 7 days before expiry.
    Then Actions → "LinkedIn autopilot" → **Run workflow** once: it must be green.
-5. Weekly writer: create a scheduled task (Claude Code on the web: Scheduled / `/schedule`, or `claude -p` from cron) that runs weekly, e.g. Sunday evening, with the prompt `Follow WEEKLY_WRITER.md in <owner/name>`. It needs GitHub access to the private repo.
-6. Explain the limits honestly: LinkedIn's API doesn't let self-serve apps read comments, the feed or analytics, so replying to comments stays with the user, and once a month they can export Analytics → Content (Excel) and run `/linkedin-autopilot:train` with it so the lessons keep improving.
+5. Weekly writer: create a scheduled task (Claude Code on the web: Routines / `/schedule`, or `claude -p` from cron) that runs weekly, e.g. Sunday evening, with the prompt `Follow WEEKLY_WRITER.md in <owner/name>`. The scheduled session MUST have the private repository attached: select it when creating the task. If you create the task with a tool that cannot attach repositories, first start a session with the private repo as its source and point the task at that session (it keeps the access); test it once with "run now" and check it could pull and push.
+6. Explain the limits honestly: LinkedIn's API doesn't let self-serve apps read comments, the feed or analytics, so replying to comments stays with the user, and once a month they can export Analytics → Content (Excel) and run `/linkedin-autopilot:linkedin` with it so the lessons keep improving.

@@ -1,5 +1,6 @@
 ---
 name: job-hunt
+user-invocable: false
 description: Find real job offers that fit the user's CV, write a specific application for each one and send it by email with the CV attached (or leave it ready for the user to apply in the portal). Use when the user wants to look for a job or send CVs.
 argument-hint: "[role or preferences, e.g. QA tester remoto en español]"
 ---

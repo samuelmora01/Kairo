@@ -71,7 +71,7 @@ async function refreshIfPossible(creds) {
 
 async function token() {
   let creds = store.loadCredentials();
-  if (!creds || !creds.access_token) throw new LinkedInError('LinkedIn is not connected. Run the setup: /linkedin-autopilot:setup', 401);
+  if (!creds || !creds.access_token) throw new LinkedInError('LinkedIn is not connected. Run the setup: /linkedin-autopilot:linkedin', 401);
   const st = store.tokenStatus(creds);
   // Apps that LinkedIn gave refresh tokens renew silently 3 days before expiry.
   if (creds.source === 'file' && creds.refresh_token && (!st.ok || st.days_left <= 3)) {
@@ -114,7 +114,7 @@ function explain(status, text) {
   let msg = text;
   try { const j = JSON.parse(text); msg = j.message || j.error_description || text; } catch {}
   const hints = {
-    401: 'The token is invalid or expired: reconnect with /linkedin-autopilot:setup (or `linkedin-autopilot auth`).',
+    401: 'The token is invalid or expired: reconnect with /linkedin-autopilot:linkedin (or `linkedin-autopilot auth`).',
     403: 'Permission denied: the LinkedIn app needs the "Share on LinkedIn" and "Sign In with LinkedIn using OpenID Connect" products, and the token the w_member_social scope.',
     422: 'LinkedIn rejected the content (often: identical text already posted, or an invalid field).',
     429: 'LinkedIn rate limit: wait and try again later.',

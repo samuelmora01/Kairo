@@ -1,5 +1,6 @@
 ---
 name: post
+user-invocable: false
 description: Write one high-reach LinkedIn post (text, carousel, image or poll) about a topic or idea, score it, and publish it now or schedule it at the best slot after the user approves.
 argument-hint: "[topic, idea or rough draft]"
 ---
@@ -8,7 +9,7 @@ argument-hint: "[topic, idea or rough draft]"
 
 Topic / draft: $ARGUMENTS
 
-1. `linkedin_status` (tell the user about any alerts). Load the `linkedin-growth` skill. Read `~/.linkedin-autopilot/profile.md` and `voice-samples.md` if they exist, and `linkedin_learn` (list): the user's lessons override the generic playbook — follow every `style` and `avoid` lesson and lean on the `works` ones. If there are no lessons and no voice samples, suggest `/linkedin-autopilot:train` once. No topic → propose 3 angles from their pillars and let them pick.
+1. `linkedin_status` (tell the user about any alerts). Load the `linkedin-growth` skill. Read `~/.linkedin-autopilot/profile.md` and `voice-samples.md` if they exist, and `linkedin_learn` (list): the user's lessons override the generic playbook — follow every `style` and `avoid` lesson and lean on the `works` ones. If there are no lessons and no voice samples, suggest `/linkedin-autopilot:linkedin` once. No topic → propose 3 angles from their pillars and let them pick.
 2. Choose the format: cheat-sheet / tips / comparison / list → a tall single-image **infographic** that you design as HTML (`linkedin_render_design`, the default visual); step-by-step framework → **carousel**; story / opinion → a bold HTML poster-style design or plain **text**; event / behind the scenes → the user's **photo**. If the lessons name a winning format, use it.
    Visuals: write the design as a `<body>` fragment on the design kit (call `linkedin_render_design` with `kit: true` once to see the classes): an original composition with a visual hero (inline SVG diagram, terminal, chart…), a huge headline word, short items with the exact commands, a hand-written note, the closing question and a "guárdalo" sticker, the author line. No emoji in the picture (inline SVG icons). Render it, open the PNG, fix every warning and anything that looks off, and save the HTML in `<data>/designs/`. Show the user the PNG before publishing. (Optional, only with an image-AI key: `linkedin_make_ai_design` / `image_prompt`.)
 3. Write **2 hook options** and the full post for the best one, in the user's voice. For a carousel also write the slides and render them with `linkedin_make_carousel`; show the slide titles.

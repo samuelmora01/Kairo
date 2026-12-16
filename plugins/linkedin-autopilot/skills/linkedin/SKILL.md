@@ -1,0 +1,29 @@
+---
+name: linkedin
+description: The one command for LinkedIn. First time it connects LinkedIn, learns the user's style and turns on the autopilot (posts written, designed and published on their own). After that it writes a post about an idea, plans the week, shows what is working or learns from new results. Use for anything about the user's LinkedIn posts.
+argument-hint: "[an idea for a post | semana | reporte | an analytics .xlsx | nothing]"
+---
+
+# LinkedIn autopilot — one command
+
+Work in the user's language. Keep questions to the minimum: decide sensible defaults yourself and say what you chose. Call `linkedin_status` first, then follow the first case that applies.
+
+## A. Not connected yet (or the token expired / expires in ≤ 7 days)
+Run the internal skill `linkedin-autopilot:setup` (the `linkedin_setup` page: LinkedIn app + token + a short profile form). Then, without waiting to be asked:
+1. **Learn the style (2 min, optional):** ask for 3-10 of their past posts with their impressions, a LinkedIn analytics export (.xlsx) or a chat where they planned posts; follow `linkedin-autopilot:train`. If they have nothing, skip it.
+2. **Turn on the autopilot:** follow `linkedin-autopilot:cloud` (private GitHub repo + Actions + the weekly writer scheduled task). This is what makes it run with the computer off. If they say no or have no GitHub, explain the local alternative (`linkedin-autopilot install-scheduler`) and move on.
+3. **First post:** offer to write and schedule the first one right away (case B).
+End with a 3-line summary: connected as…, when posts go out, what they still do by hand (reply to comments; renew the token every 60 days — the plugin warns).
+
+## B. Connected, and the argument is an idea, a topic or a draft
+Follow `linkedin-autopilot:post`: one post with its HTML infographic, scored ≥ 85, shown to the user; publish or schedule it as profile.md says (review → ask; autopilot → schedule at the next good slot).
+
+## C. Connected, and the argument is "semana" / "week" / "plan", or empty
+- If the cloud autopilot is not set up (no data repo in profile/settings), offer to turn it on (`linkedin-autopilot:cloud`) — that is the "everything automatic" mode.
+- Otherwise follow `linkedin-autopilot:plan-week` for the coming week (skip what is already queued).
+- Empty argument: start with a 5-line status (connected as, next posts and their dates, last post's numbers if known, alerts) before planning.
+
+## D. "reporte" / "report" / "cómo voy", or an analytics .xlsx
+An .xlsx → `linkedin_import_analytics`, then `linkedin-autopilot:report` and update the lessons with what the numbers prove (`linkedin-autopilot:train` rules: never invent evidence).
+
+Always obey `linkedin_lessons` and the playbook `linkedin-autopilot:linkedin-growth`. The user does not comment on their own posts unless the setting `self_comments` is on.

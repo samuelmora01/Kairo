@@ -1,7 +1,7 @@
 {
   "name": "linkedin-autopilot",
   "displayName": "LinkedIn Autopilot",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Your LinkedIn ghostwriter, carousel designer and scheduler: writes in your voice, scores drafts for reach, renders PDF carousels, picks the best slots and publishes to your personal profile with the official API. Free, zero dependencies.",
   "author": {
     "name": "samuelmora01",
@@ -22,7 +22,7 @@
     "client_id": {
       "type": "string",
       "title": "LinkedIn Client ID",
-      "description": "Optional, advanced: leave empty and use /linkedin-autopilot:setup instead. Only for the classic OAuth login (app → Auth tab).",
+      "description": "Optional, advanced: leave empty and use /linkedin-autopilot:linkedin instead. Only for the classic OAuth login (app → Auth tab).",
       "required": false
     },
     "client_secret": {
@@ -35,7 +35,7 @@
     "access_token": {
       "type": "string",
       "title": "Access token (optional)",
-      "description": "Optional: leave empty — /linkedin-autopilot:setup saves your token for you.",
+      "description": "Optional: leave empty — /linkedin-autopilot:linkedin saves your token for you.",
       "sensitive": true,
       "required": false
     }

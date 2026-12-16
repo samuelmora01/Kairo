@@ -228,7 +228,7 @@ const tools = [
       if (action === 'add') return store.addLesson(l);
       if (action === 'remove') { store.removeLesson(id); return { removed: id }; }
       const lessons = store.loadLessons();
-      return { count: lessons.length, lessons, hint: lessons.length ? undefined : 'No lessons yet: run /linkedin-autopilot:train with past posts and their results.' };
+      return { count: lessons.length, lessons, hint: lessons.length ? undefined : 'No lessons yet: run /linkedin-autopilot:linkedin with past posts and their results.' };
     },
   },
   {

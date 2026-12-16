@@ -1,5 +1,6 @@
 ---
 name: setup
+user-invocable: false
 description: Guide the user step by step to connect their personal LinkedIn profile (create the free LinkedIn developer app, configure the plugin, log in) and create their content profile. Use when the user wants to connect LinkedIn, renew an expired token, or start using LinkedIn Autopilot.
 ---
 
@@ -13,7 +14,7 @@ First call `linkedin_status`. If it is already connected with >7 days left, skip
 1. Call `linkedin_setup`. It opens a page in their browser (give them the URL too, in case it did not open) that walks them through everything in ~3 minutes:
    create the free app → add 2 products → generate a token with LinkedIn's token generator and paste it there (it is checked at once and shows "Connected as …") → a 30-second profile (role, topics, audience, language, posts per week, approval mode, timezone detected) → automatic publishing → optional AI-image key.
 2. Tell them in one short message: "Follow the page; tell me when it says ¡Listo!/Done". If they get stuck, help with the step they are on (LinkedIn requires a Company Page to create the app: any page they admin works, or they create one in a minute — posts still go to their personal profile).
-3. When they say done: `linkedin_setup_status` and `linkedin_status` → confirm their name, then offer to write their first post right away (`/linkedin-autopilot:post`).
+3. When they say done: `linkedin_setup_status` and `linkedin_status` → confirm their name, then offer to write their first post right away (`/linkedin-autopilot:linkedin`).
 
 ## If the page cannot be used (remote machine, no browser)
 - Token: LinkedIn's OAuth Token Generator (https://www.linkedin.com/developers/tools/oauth/token-generator), scopes `openid profile email w_member_social`, then in their own terminal `node <plugin>/cli.js auth --token` and paste it there.
@@ -28,4 +29,4 @@ If they have posted before: LinkedIn → Settings → Data privacy → **Get a c
 ## Automatic publishing (if they unticked it on the page)
 With their OK, call `linkedin_install_scheduler` (cron on macOS/Linux, Task Scheduler on Windows, every 10 min; survives plugin updates). The computer must be on (asleep is fine on most systems once it wakes) — if it was off, late posts are moved to the next good slot instead of going out at odd hours.
 
-Finish with `linkedin_doctor` (everything ✔) and offer `/linkedin-autopilot:plan-week`.
+Finish with `linkedin_doctor` (everything ✔) and offer `/linkedin-autopilot:linkedin`.

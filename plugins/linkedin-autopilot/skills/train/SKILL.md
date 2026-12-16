@@ -1,5 +1,6 @@
 ---
 name: train
+user-invocable: false
 description: Teach the plugin what works for this user on LinkedIn from their past posts, results and feedback — pasted posts, screenshots of analytics, an exported chat with another assistant (ChatGPT, etc.) or a LinkedIn data export. Saves real posts with their numbers, their voice, and concrete lessons that every future post must follow. Use for "learn from my posts", "train it", "this is how I've been posting", or when the user shares a past conversation about their LinkedIn content.
 argument-hint: "[pasted posts / chat, a file path, or nothing to start an interview]"
 ---
@@ -32,6 +33,6 @@ Goal: after this, `linkedin_learn list` + `voice-samples.md` + the history are e
    Never store secrets, private client data or anything the user asks to keep out.
 5. If `~/.linkedin-autopilot/profile.md` is missing or thin, fill in pillars, audience, goal and tone from what you learned (show the user the changes).
 6. Run `linkedin_performance_report` if there are ≥3 posts with numbers.
-7. Report in the user's language, in ≤10 bullets: posts saved (with/without numbers), the lessons saved by kind, what is still unknown and what would teach it more (e.g. "send me the impressions of these 4 posts"). Offer `/linkedin-autopilot:post` to try a post that applies the lessons.
+7. Report in the user's language, in ≤10 bullets: posts saved (with/without numbers), the lessons saved by kind, what is still unknown and what would teach it more (e.g. "send me the impressions of these 4 posts"). Offer `/linkedin-autopilot:linkedin` to try a post that applies the lessons.
 
 Keep training continuous: whenever the user later says something like "that worked" / "never do that again", save it with `linkedin_learn` right away.

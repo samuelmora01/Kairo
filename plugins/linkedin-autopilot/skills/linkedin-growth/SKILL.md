@@ -1,5 +1,6 @@
 ---
 name: linkedin-growth
+user-invocable: false
 description: Playbook for writing LinkedIn posts that earn impressions and reach on a personal profile — hooks, formats, length, hashtags, links, timing, first-hour engagement and what the feed ranking rewards or punishes. Use whenever you write, review, rewrite or plan LinkedIn posts, or the user asks how to get more views, reach or followers on LinkedIn.
 ---
 

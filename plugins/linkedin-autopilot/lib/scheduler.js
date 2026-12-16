@@ -109,7 +109,7 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
   const st = store.tokenStatus();
   if (st.days_left !== undefined && st.days_left <= 7 && store.loadQueue().some((x) => x.status === 'scheduled')) {
     const already = store.readJson('alerts.json', []).some((a) => a.message.startsWith('Token') && Date.now() - new Date(a.at) < 86400000);
-    if (!already) system.addAlert(`Token expires in ${st.days_left} days: reconnect with /linkedin-autopilot:setup.`);
+    if (!already) system.addAlert(`Token expires in ${st.days_left} days: reconnect with /linkedin-autopilot:linkedin.`);
   }
   return { checked_at: now.toISOString(), published: results.filter((r) => r.ok).length, results, follow_up_comments: followUps };
 }

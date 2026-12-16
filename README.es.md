@@ -26,28 +26,26 @@ claude plugin marketplace add samuelmora01/linkedin-autopilot && claude plugin i
 
 En la extensión de VS Code: escribe `/plugins`, en **Marketplaces** añade `samuelmora01/linkedin-autopilot` e instala **linkedin-autopilot** desde **Plugins**. Necesitas Node.js 18 o superior.
 
-**2. Conecta LinkedIn.** Abre Claude: te ofrece conectarlo solo (o escribe `/linkedin-autopilot:setup`). Se abre una página que te lleva paso a paso, con un botón para cada pantalla de LinkedIn: creas la app gratis, activas 2 productos, pegas tu token (se comprueba al momento y nunca pasa por el chat) y rellenas tu perfil en 30 segundos.
+**2. Escribe `/linkedin-autopilot:linkedin`.** La primera vez conecta LinkedIn, aprende tu estilo y activa el piloto automático. Se abre una página que te lleva paso a paso, con un botón para cada pantalla de LinkedIn: creas la app gratis, activas 2 productos, pegas tu token (se comprueba al momento y nunca pasa por el chat) y rellenas tu perfil en 30 segundos.
 
-**3. Publica.** Escribe `/linkedin-autopilot:post` y tu idea, por ejemplo `/linkedin-autopilot:post 5 comandos de Git que todo junior debería saber`.
+**3. Listo.** Desde ahí los posts se escriben, se diseñan y se publican solos. ¿Quieres un post concreto? `/linkedin-autopilot:linkedin 5 comandos de Git que todo junior debería saber`. ¿Buscas empleo? `/linkedin-autopilot:jobs`.
 
 El acceso de LinkedIn dura 60 días. Para renovarlo vuelves a hacer el paso 2, que lleva un minuto, y el plugin te avisa 7 días antes.
 
 ## Uso
 
+Dos comandos; usa uno o los dos:
+
 | Comando | Qué hace |
 |---|---|
-| `/linkedin-autopilot:post <idea>` | Un post con 2 ganchos a elegir, en el formato adecuado y puntuado; cuando lo apruebas, lo publica o lo programa |
-| `/linkedin-autopilot:plan-week [n] [autopilot]` | Escribe la semana entera y la programa en las mejores horas |
-| `/linkedin-autopilot:report` | Apunta tus números y te da 3 cambios concretos para la semana siguiente |
-| `/linkedin-autopilot:train [posts, chat, notas, pack.json]` | Le enseña lo que te funciona *a ti*: guarda tus posts reales con sus números, tu voz y lecciones concretas que cumple en cada post nuevo. También carga un paquete de entrenamiento ya preparado (.json) |
-| `/linkedin-autopilot:cloud` | Monta el piloto automático 24/7 en la nube (abajo) |
-| `/linkedin-autopilot:setup` | Conectar, reconectar, importar tu voz y activar la publicación automática |
+| `/linkedin-autopilot:linkedin` | **Publicaciones.** La primera vez: conecta LinkedIn, aprende tu estilo de tus posts anteriores y activa el piloto automático (se escribe, se diseña y se publica solo). Después: `… <idea>` escribe ese post, `… semana` planea la semana, `… reporte` muestra qué funciona, y un `.xlsx` de estadísticas le enseña tus números reales |
+| `/linkedin-autopilot:jobs` | **Búsqueda de empleo.** La primera vez: tu hoja de vida, qué empleo quieres, el envío por correo y la búsqueda automática. Después: busca ya, `… estado` muestra lo enviado, `… <empresa> me llamó` registra respuestas y te ayuda a preparar la entrevista |
 
 También puedes pedirlo con tus palabras, por ejemplo: *"convierte este artículo en un carrusel y prográmalo para el martes por la mañana"*.
 
 ## Piloto automático en la nube (sin tu ordenador)
 
-`/linkedin-autopilot:cloud` convierte un repositorio **privado** de GitHub en tu piloto automático:
+`/linkedin-autopilot:linkedin` lo monta la primera vez y convierte un repositorio **privado** de GitHub en tu piloto automático:
 
 - **GitHub Actions** (gratis) publica la cola cada 20 minutos. Por defecto nunca comenta en tus propios posts (tú respondes a la gente); activa `self_comments` en la configuración si quieres un primer comentario automático y otro de seguimiento ~2,5 h después.
 - Una **tarea semanal de Claude** sigue `WEEKLY_WRITER.md`: lee tus lecciones y resultados, escribe la semana (con carruseles), revisa cada post (puntuación ≥ 85, sin duplicados, datos reales) y lo programa.
@@ -56,14 +54,14 @@ También puedes pedirlo con tus palabras, por ejemplo: *"convierte este artícul
 - **Arte con IA opcional**: si quieres ilustraciones hechas por un modelo de imagen, agrega un token gratis de Cloudflare Workers AI (`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`) o una clave de Gemini (`GEMINI_API_KEY`) como secretos; así también tienes los diseños `ai`, `poster` e `infographic` (revisados, con respaldo de texto exacto). Nada los necesita.
 - **Aprende de los números reales de LinkedIn**: una vez al mes sube la exportación de estadísticas (`.xlsx`, Estadísticas → Contenido → Exportar) a `data/inbox/`. La siguiente ejecución semanal importa las impresiones de cada post, añade y quita lecciones con esa evidencia y archiva el archivo.
 - **Experimento de formato**: `data/experiment.json` alterna un carrusel PDF y una infografía de una sola imagen para las chuletas, y guarda la ganadora como lección.
-- **Búsqueda de empleo (nuevo)**: `/linkedin-autopilot:job-hunt` busca ofertas reales que encajan con tu hoja de vida, escribe una carta específica para cada una (solo con lo que dice tu hoja de vida) y la envía por correo con tu hoja de vida adjunta: pocas por día, en horario laboral, nunca dos veces a la misma empresa. Las ofertas de portal quedan listas en `data/jobs/PENDIENTES.md` para que apliques en un minuto. El envío necesita dos secretos, `SMTP_USER` y `SMTP_PASSWORD` (en Gmail una [contraseña de aplicación](https://myaccount.google.com/apppasswords), nunca tu contraseña normal); `JOB_HUNTER.md` lo corre como tarea programada.
+- **Búsqueda de empleo (nuevo)**: `/linkedin-autopilot:jobs` busca ofertas reales que encajan con tu hoja de vida, escribe una carta específica para cada una (solo con lo que dice tu hoja de vida) y la envía por correo con tu hoja de vida adjunta: pocas por día, en horario laboral, nunca dos veces a la misma empresa. Las ofertas de portal quedan listas en `data/jobs/PENDIENTES.md` para que apliques en un minuto. El envío necesita dos secretos, `SMTP_USER` y `SMTP_PASSWORD` (en Gmail una [contraseña de aplicación](https://myaccount.google.com/apppasswords), nunca tu contraseña normal); `JOB_HUNTER.md` lo corre como tarea programada.
 - Modo de aprobación en `profile.md`: `autopilot`, `veto` (salen salvo que los borres de `data/queue.json`) o `review`.
 
 ## Límites (de LinkedIn, no del plugin)
 
 - Las apps gratuitas no pueden leer las estadísticas de un perfil personal, así que apuntas tú los números (`report` lo deja en un minuto).
 - La API no permite programar publicaciones, por eso el plugin guarda una cola: la publica tu ordenador (encendido) o GitHub Actions (modo nube).
-- Las apps gratuitas no pueden leer comentarios ni el feed, así que responder comentarios sigue siendo cosa tuya. Cada mes puedes exportar Estadísticas → Contenido y darle el `.xlsx` a `/linkedin-autopilot:report` (o dejarlo en `data/inbox/` en modo nube).
+- Las apps gratuitas no pueden leer comentarios ni el feed, así que responder comentarios sigue siendo cosa tuya. Cada mes puedes exportar Estadísticas → Contenido y darle el `.xlsx` a `/linkedin-autopilot:linkedin` (o dejarlo en `data/inbox/` en modo nube).
 
 ## Licencia
 
