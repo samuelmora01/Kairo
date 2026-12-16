@@ -22,7 +22,7 @@ const NO_TEXT = 'Absolutely no text, letters, words, numbers, code, logos, UI sc
 const STYLE = 'Eye-catching, high contrast, vivid but professional, modern 3D/editorial illustration style, cinematic lighting, sharp focus, one clear focal point, works as a thumbnail.';
 
 function apiKey() {
-  const k = process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (store.readJson('credentials.json', {}) || {}).gemini_api_key;
+  const k = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || (store.readJson('credentials.json', {}) || {}).gemini_api_key || '').trim().replace(/^["']|["']$/g, '');
   if (k && (k.length < 30 || /^[A-Z_]+$/.test(k))) throw Object.assign(new Error('The GEMINI_API_KEY is a placeholder, not a real key: create one at aistudio.google.com → Get API key.'), { code: 'NO_KEY' });
   if (!k) throw Object.assign(new Error('No image key: set GEMINI_API_KEY (Google AI Studio → Get API key; image models need billing enabled, about US$0.04 per image). In cloud mode add it as a GitHub secret.'), { code: 'NO_KEY' });
   return k;
