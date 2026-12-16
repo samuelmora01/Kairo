@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '*/20 * * * *'   # GitHub may run it a few minutes late: that's fine
   workflow_dispatch:
+    inputs:
+      smtp_test:
+        description: 'Send a test email to yourself (checks SMTP_USER / SMTP_PASSWORD)'
+        type: boolean
+        default: false
   push:                      # the weekly writer pushed new posts: generate their pictures right away
     branches: [main]
     paths: ['data/queue.json']
@@ -47,6 +52,9 @@ jobs:
           fi
       - name: Publish due posts and follow-up comments
         run: node .plugin/plugins/linkedin-autopilot/cli.js publish-due
+      - name: Test email
+        if: ${{ inputs.smtp_test }}
+        run: node .plugin/plugins/linkedin-autopilot/cli.js smtp-test
       - name: Send job applications (a few per day, working hours)
         continue-on-error: true
         run: |
