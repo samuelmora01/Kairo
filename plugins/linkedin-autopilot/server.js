@@ -52,7 +52,7 @@ const obj = (properties = {}, required) => ({ type: 'object', properties, ...(re
 const tools = [
   {
     name: 'linkedin_status',
-    description: 'Connection, token days left, queue, alerts and whether the setup page finished. Call first in every LinkedIn task.',
+    description: 'Connection (optional: posts can be written and exported without it), token days left, queue, alerts, setup page, and next_step: the ONE thing to offer next (profile → first post → renew → connect → automatic publishing → jobs). Call first in every LinkedIn task.',
     inputSchema: obj(),
     handler: async () => {
       const st = store.tokenStatus();
@@ -68,14 +68,15 @@ const tools = [
         scheduler_installed: system.schedulerInstalled(),
         setup_page: (() => { try { const w = require('./lib/wizard').wizardStatus(); return w.running || w.finished ? w : undefined; } catch { return undefined; } })(),
         alerts: system.takeAlerts(),
+        next_step: (() => { try { const n = require('./lib/onboarding').nextStep(); return { ...n.next, defaults: n.defaults }; } catch { return undefined; } })(),
       };
     },
   },
   {
     name: 'linkedin_setup',
-    description: 'New user or expired token: opens a local setup page (LinkedIn app, token pasted there — never in the chat — and a short profile form). Give the user the URL; when done, call linkedin_status.',
-    inputSchema: obj({ open: { type: 'boolean', description: 'Open the browser (default true)' } }),
-    handler: async ({ open = true }) => require('./lib/wizard').startWizard({ open }),
+    description: 'Local setup page: profile first (CV / LinkedIn PDF or a short form; no connection needed), then optionally LinkedIn (token pasted there, never in the chat). renew: one-step token page (updates the GitHub secret too). Give the URL; then linkedin_status.',
+    inputSchema: obj({ open: { type: 'boolean' }, renew: { type: 'boolean', description: 'Only the token step' } }),
+    handler: async ({ open = true, renew = false }) => require('./lib/wizard').startWizard({ open, renew }),
   },
 
 
@@ -101,10 +102,11 @@ const tools = [
   },
   {
     name: 'linkedin_publish_post',
-    description: 'Publish NOW on the member\'s profile, only after the user approved this exact text (or autopilot in profile.md).',
-    inputSchema: obj({ ...postProps, dry_run: { type: 'boolean', description: 'Build the request without sending it.' } }, ['text']),
+    description: 'Publish NOW on the member\'s profile, only after the user approved this exact text (or autopilot in profile.md). export_only: true (or not connected) → no LinkedIn call: saves post.txt + its image/carousel in <data>/ready/<date-slug>/ to paste by hand.',
+    inputSchema: obj({ ...postProps, dry_run: { type: 'boolean', description: 'Build the request without sending it.' }, export_only: { type: 'boolean' } }, ['text']),
     handler: async (args) => {
       guard(args);
+      if (args.export_only || !store.tokenStatus().ok) return { exported: true, ...require('./lib/onboarding').exportPost({ text: args.text, images: args.images, document: args.document }) };
       const own = planner.settings().self_comments === true;
       const r = await li.createPost({ ...args, ...(own ? {} : { first_comment: undefined }) });
       const follow_up = own && args.follow_up_comment ? { text: args.follow_up_comment, due_at: new Date(Date.now() + (args.follow_up_after_minutes ?? 150) * 60000).toISOString(), status: 'pending' } : undefined;
@@ -146,11 +148,15 @@ const tools = [
   },
   {
     name: 'linkedin_queue_update',
-    description: 'Edit, reschedule, retry (status "scheduled") or delete a queued post.',
+    description: 'Edit, reschedule, retry (status "scheduled") or delete a queued post. Text edits are remembered (voice-edits.json) so the plugin learns the user\'s voice.',
     inputSchema: obj({ id: { type: 'string' }, delete: { type: 'boolean' }, text: { type: 'string' }, publish_at: { type: 'string' }, status: { type: 'string', enum: ['scheduled'] }, first_comment: { type: 'string' } }, ['id']),
     handler: async ({ id, delete: del, ...patch }) => {
       if (del) { store.removeFromQueue(id); return { deleted: id }; }
-      if (patch.text) guard({ text: patch.text }, id);
+      if (patch.text) {
+        guard({ text: patch.text }, id);
+        const before = store.loadQueue().find((x) => x.id === id);
+        if (before) require('./lib/voice').recordEdit(before.text, patch.text, id); // the user's edits teach the voice
+      }
       if (patch.publish_at) patch.publish_at = new Date(patch.publish_at).toISOString();
       if (patch.status === 'scheduled') { patch.attempts = 0; patch.last_error = null; }
       return store.updateQueueItem(id, patch);
@@ -170,9 +176,13 @@ const tools = [
   },
   {
     name: 'linkedin_doctor',
-    description: 'Health check: Node version, token, identity, API version, scheduler, overdue or failed posts, content profile. Run when anything looks wrong.',
-    inputSchema: obj(),
-    handler: async () => system.doctor(),
+    description: 'Health check. fix: repair what it safely can, list what needs the user. cloud: "all green" check (token, queue dry run, Chrome, LinkedIn Jobs reachable, email; email: true sends a test). push_secrets: "owner/repo" → token and keys to GitHub secrets with gh.',
+    inputSchema: obj({ fix: { type: 'boolean' }, cloud: { type: 'boolean' }, email: { type: 'boolean' }, push_secrets: { type: 'string' } }),
+    handler: async ({ fix, cloud, email, push_secrets } = {}) => {
+      if (push_secrets) return require('./lib/cloud').pushSecrets(push_secrets);
+      if (cloud) return require('./lib/cloud').cloudCheck({ email });
+      return fix ? require('./lib/onboarding').doctorFix() : system.doctor();
+    },
   },
   {
     name: 'linkedin_import_archive',
@@ -217,15 +227,27 @@ const tools = [
   },
   {
     name: 'linkedin_profile',
-    description: 'The user\'s professional profile (profile.md), the centre of the plugin: profession or trade (any: developer, cleaner, architect, nurse, salesperson, accountant…), sector, experience level, city, country, goal (brand | job | clients), language, work mode (remote | onsite | hybrid | any). get → the fields plus what is derived from them: profession family, content pillars, tone, visual design style (neon-tech, clean-pro, warm, elegant, photo), content ideas for that trade, what counts as verifiable proof, and the LinkedIn Jobs search (keywords, location, f_WT). Call it before writing posts or searching jobs. save → update some fields (the rest is kept) and rewrite profile.md.',
-    inputSchema: obj({ action: { type: 'string', enum: ['get', 'save'] }, name: { type: 'string' }, role: { type: 'string', description: 'Profession or trade, e.g. "enfermera jefe de urgencias", "auxiliar de aseo", "arquitecta"' }, sector: { type: 'string' }, level: { type: 'string', description: 'entry | mid | senior | lead | owner (or words)' }, city: { type: 'string' }, country: { type: 'string' }, goal: { type: 'string', description: 'brand | job | clients' }, language: { type: 'string' }, work_mode: { type: 'string', description: 'remote | onsite | hybrid | any' }, topics: { type: 'string', description: 'Content pillars, comma separated (empty = derived from the trade)' }, audience: { type: 'string' }, tone: { type: 'string' }, style: { type: 'string', description: 'Design style: neon-tech | clean-pro | warm | elegant | photo (empty = derived)' }, job_keywords: { type: 'string', description: 'Comma separated LinkedIn Jobs search terms (empty = the profession)' }, per_week: { type: 'number' }, timezone: { type: 'string' }, approval: { type: 'string', enum: ['review', 'veto', 'autopilot'] } }),
-    handler: async ({ action = 'get', ...fields }) => {
+    description: 'Professional profile (any trade). get: fields + derived pillars, tone, style, ideas, proof, jobs search. save: update fields. from_file (CV / LinkedIn PDF) or from_text: found + missing, ask only those. voice: get | add_samples | refresh (voice auto learns from published posts and edits).',
+    inputSchema: obj({ action: { type: 'string', enum: ['get', 'save', 'from_file', 'from_text', 'voice'] }, file: { type: 'string' }, text: { type: 'string' }, voice_action: { type: 'string', enum: ['get', 'add_samples', 'refresh'] }, samples: { type: 'array', items: { type: 'string' } }, name: { type: 'string' }, role: { type: 'string' }, sector: { type: 'string' }, level: { type: 'string' }, city: { type: 'string' }, country: { type: 'string' }, goal: { type: 'string', enum: ['brand', 'job', 'clients'] }, language: { type: 'string' }, work_mode: { type: 'string', enum: ['remote', 'onsite', 'hybrid', 'any'] }, topics: { type: 'string' }, audience: { type: 'string' }, tone: { type: 'string' }, style: { type: 'string' }, job_keywords: { type: 'string' }, voice: { type: 'string', enum: ['auto', 'samples', 'archive'] }, per_week: { type: 'number' }, timezone: { type: 'string' }, approval: { type: 'string', enum: ['review', 'veto', 'autopilot'] } }),
+    handler: async ({ action = 'get', file, text: cvText, voice_action = 'get', samples, ...fields }) => {
       const prof = require('./lib/profession');
+      if (action === 'from_file') return prof.profileFromFile(file);
+      if (action === 'from_text') return prof.profileFromText(cvText);
+      if (action === 'voice') {
+        const v = require('./lib/voice');
+        if (voice_action === 'add_samples') return v.addSamples(samples);
+        if (voice_action === 'refresh') return v.refresh();
+        return v.status();
+      }
       if (action === 'save') return prof.saveProfile(fields);
       const r = prof.loadProfile();
-      return r.exists ? r : { ...r, hint: 'No profile yet: run the setup page (linkedin_setup) or ask the profile questions and save them with action "save".' };
+      return r.exists ? r : { ...r, hint: 'No profile yet: linkedin_setup, a CV (from_file) or the questions, then save.' };
     },
   },
+
+
+
+
   {
     name: 'linkedin_render_design',
     description: 'Draw a 1080×1620 HTML design (body fragment on the design kit, or a full document) to PNG with headless Chrome. style = the profile design style (clean-pro, warm, elegant, photo; neon-tech only for tech). kit: true returns the kit CSS and the styles. Look at the PNG and fix warnings before using it.',
@@ -238,7 +260,7 @@ const tools = [
   },
   {
     name: 'linkedin_jobs',
-    description: 'LinkedIn Jobs (public listings, no login), any profession. search: offers of the last `days` for the profile\'s keywords, location and work mode (override with keywords / location / work_mode): id, title, company, place, date, url, already_applied. read (id or url): full offer — description, criteria, closed, emails its text publishes, mode_mismatch when the text contradicts the wanted work mode (LinkedIn\'s filter is not reliable). Read every offer before applying.',
+    description: 'LinkedIn Jobs, public listings, any trade. search: recent offers for the profile\'s keywords, place and work mode (overridable). read (id/url): full offer, closed, published emails, mode_mismatch (text contradicts the wanted mode). Read before applying.',
     inputSchema: obj({ action: { type: 'string', enum: ['search', 'read'] }, keywords: { type: 'array', items: { type: 'string' } }, location: { type: 'string' }, work_mode: { type: 'string', enum: ['remote', 'onsite', 'hybrid', 'any'] }, days: { type: 'number', description: 'default 7' }, limit: { type: 'number', description: 'default 25' }, pages: { type: 'number', description: '1-4, 10 offers each' }, id: { type: 'string', description: 'read: job id or URL' } }, ['action']),
     handler: async ({ action, id, work_mode, ...a }) => {
       const lj = require('./lib/linkedinjobs');

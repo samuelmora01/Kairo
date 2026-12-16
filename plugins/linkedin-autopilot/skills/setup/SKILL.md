@@ -6,13 +6,13 @@ description: Guide the user step by step to connect their personal LinkedIn prof
 
 # Connect LinkedIn
 
-Speak in the user's language. Keep it short: the user wants to be posting in minutes. **Never ask the user to paste the token or any secret in the chat.**
+Speak in the user's language. Keep it short: the user wants to be posting in minutes. Defaults, never asked: review mode, detected timezone, 2 posts a week, automatic slots, voice learned automatically. Image-AI keys are never asked at setup. **Never ask the user to paste the token or any secret in the chat.**
 
 First call `linkedin_status`. If it is already connected with >7 days left, skip to "Their voice".
 
 ## The easy way (default): the setup page
-1. Call `linkedin_setup`. It opens a page in their browser (give them the URL too, in case it did not open) that walks them through everything in ~3 minutes:
-   create the free app → add 2 products → generate a token with LinkedIn's token generator and paste it there (it is checked at once and shows "Connected as …") → a 1-minute **professional profile** (profession or trade — any: developer, cleaner, architect, nurse, salesperson, accountant… —, sector, experience level, city, country, goal: personal brand / get a job / get clients, work mode wanted: remote / on-site / hybrid, language, optional topics and audience, posts per week, approval mode, timezone detected) → automatic publishing → optional AI-image key.
+1. Call `linkedin_setup`. It opens a page in their browser (give them the URL too, in case it did not open). The **profile comes first** (they can upload their CV or LinkedIn profile PDF and it is filled in) and is enough to start writing posts and exporting them by hand; connecting LinkedIn is the optional second part, only for automatic publishing:
+   create the free app → add 2 products → generate a token with LinkedIn's token generator and paste it there (it is checked at once and shows "Connected as …") → a 1-minute **professional profile** (profession or trade — any: developer, cleaner, architect, nurse, salesperson, accountant… —, sector, experience level, city, country, goal: personal brand / get a job / get clients, work mode wanted: remote / on-site / hybrid, language, optional topics and audience, posts per week, approval mode, timezone detected) → automatic publishing.
 2. Tell them in one short message: "Follow the page; tell me when it says ¡Listo!/Done". If they get stuck, help with the step they are on (LinkedIn requires a Company Page to create the app: any page they admin works, or they create one in a minute — posts still go to their personal profile).
 3. When they say done: `linkedin_status` (its `setup_page` says whether the page finished) → confirm their name. Then `linkedin_profile` (get) and tell them in 3 short lines what the plugin derived from their trade: the content pillars, the tone and the design style (and, if their goal is a job, the LinkedIn Jobs search: keywords, location, work mode). They can correct any of it with one sentence → `linkedin_profile` action `save`.
 4. Offer to write their first post right away (`/linkedin-autopilot:linkedin`).

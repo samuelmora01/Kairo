@@ -52,7 +52,14 @@ Usage:
   linkedin-autopilot insights [--inbox]   Write INSIGHTS.md: what works, best days/hours, recommendations (--inbox: import data/inbox/*.xlsx first)
   linkedin-autopilot learn add --kind works|avoid|style|audience|fact --text "…" [--evidence "…"] | learn remove <id>
   linkedin-autopilot setup   The easy way: a local page connects LinkedIn and saves your profile in ~3 minutes
-  linkedin-autopilot doctor                Health check
+  linkedin-autopilot start                 Where you are and the one next step (no connection needed to start)
+  linkedin-autopilot export post.txt [--image img.png] [--document deck.pdf]   Save a post ready to paste into LinkedIn by hand
+  linkedin-autopilot profile from-file cv.pdf   Deduce your professional profile from your CV or LinkedIn profile PDF
+  linkedin-autopilot voice [refresh]       Voice mode (auto/samples/archive) and what it learns from
+  linkedin-autopilot renew                 One-step page to paste a new LinkedIn token (updates the GitHub secret too)
+  linkedin-autopilot check [--email]       All-green check: token, queue (dry run), pictures, LinkedIn Jobs reachable, email
+  linkedin-autopilot cloud-secrets --repo owner/name   Store your token (and SMTP keys) as GitHub secrets with gh
+  linkedin-autopilot doctor [--fix]        Health check; --fix repairs what it can
   linkedin-autopilot report                Performance report from logged metrics
 `;
 
@@ -129,7 +136,43 @@ async function main() {
       return print(require('./lib/system').installScheduler());
     case 'uninstall-scheduler':
       return print(require('./lib/system').uninstallScheduler());
+    case 'start':
+    case 'next':
+      return print(require('./lib/onboarding').nextStep());
+    case 'export': {
+      const t = args._[1] && fs.existsSync(args._[1]) ? fs.readFileSync(args._[1], 'utf8') : args._.slice(1).join(' ');
+      return print(require('./lib/onboarding').exportPost({ text: t, images: args.image ? [].concat(args.image) : [], document: args.document, title: args.title }));
+    }
+    case 'check': {
+      const r = await require('./lib/cloud').cloudCheck({ email: !!args.email });
+      for (const c of r.checks) console.log(`${c.ok ? '✔' : c.optional ? '·' : '✘'} ${c.check}: ${c.detail}`);
+      console.log(r.all_green ? '\nTodo verde / all green' : '\nNot all green: fix the ✘ lines above.');
+      if (!r.all_green) process.exitCode = 1;
+      return;
+    }
+    case 'cloud-secrets':
+      return print(require('./lib/cloud').pushSecrets(args.repo || args._[1]));
+    case 'voice': {
+      const v = require('./lib/voice');
+      if (args._[1] === 'refresh') return print(v.refresh());
+      return print(v.status());
+    }
+    case 'renew': {
+      const w = require('./lib/wizard');
+      const r = await w.startWizard({ open: !args['no-open'], renew: true });
+      console.log(`\nRenew LinkedIn access (1 step): ${r.url}\n\nWaiting… (Ctrl+C to stop)`);
+      await new Promise((resolve) => { const t = setInterval(() => { if (!w.wizardStatus().running) { clearInterval(t); resolve(); } }, 500); });
+      return print({ connected_as: w.wizardStatus().connected_as, token: store.tokenStatus() });
+    }
     case 'doctor': {
+      if (args.fix) {
+        const f = await require('./lib/onboarding').doctorFix();
+        for (const x of f.fixed) console.log(`🔧 ${x}`);
+        for (const x of f.could_not_fix) console.log(`✘ ${x}`);
+        for (const x of f.still_needs_you) console.log(`→ ${x.check}: ${x.what_to_do}`);
+        if (!f.healthy) process.exitCode = 1;
+        return;
+      }
       const r = await require('./lib/system').doctor();
       for (const c of r.checks) console.log(`${c.ok ? '✔' : '✘'} ${c.check}: ${c.detail}`);
       if (!r.healthy) process.exitCode = 1;
@@ -194,6 +237,7 @@ async function main() {
     }
     case 'profile': {
       const prof = require('./lib/profession');
+      if (args._[1] === 'from-file') return print(prof.profileFromFile(path.resolve(args._[2])));
       if (args._[1] === 'set') {
         const patch = {};
         for (const k of ['name', 'role', 'sector', 'level', 'city', 'country', 'goal', 'language', 'work-mode', 'topics', 'audience', 'tone', 'style', 'job-keywords']) if (args[k] !== undefined) patch[k.replace('-', '_')] = String(args[k]);

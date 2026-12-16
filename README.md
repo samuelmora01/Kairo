@@ -33,7 +33,7 @@ Nurses, salespeople, accountants, teachers, cooks, technicians and drivers get t
 | 📈 **Automatic analysis** | `data/INSIGHTS.md` rewrites itself from your real numbers: best and worst posts, topics that work and flop, best days and hours, text length, monthly trend and what to do now. The autopilot follows it and tells you what it learned each week. |
 | 🤖 **Optional autopilot** | A weekly job writes and queues next week's posts, and the scheduler publishes them. |
 
-## Start in 3 steps (about 3 minutes)
+## Try it in 1 minute, without connecting anything
 
 **1. Install the plugin** with one command in your terminal:
 
@@ -43,15 +43,19 @@ claude plugin marketplace add samuelmora01/linkedin-autopilot && claude plugin i
 
 In the VS Code extension: type `/plugins`, add `samuelmora01/linkedin-autopilot` under **Marketplaces** and install **linkedin-autopilot** from **Plugins**. You need Node.js 18 or later.
 
-**2. Type `/linkedin-autopilot:linkedin`.** The first time it connects LinkedIn, learns your style and turns on the autopilot. A page opens and walks you through it, with a button for each LinkedIn screen: create the free app, add 2 products, paste your token (checked at once, never goes through the chat) and fill in your professional profile in a minute (profession, city, goal, work mode).
+**2. Type `/linkedin-autopilot:start`** and give it your CV or your LinkedIn profile as PDF (LinkedIn → your profile → More → Save to PDF). It works out your profession, level, city and job keywords and asks only what is missing (your goal and the work mode you want). No PDF? A 1-minute form.
 
-**3. Done.** From then on posts are written, designed and published on their own. Want a specific post? `/linkedin-autopilot:linkedin before and after of the kitchen we renovated` or `… 5 cleaning tricks I use every day`. Looking for a job? `/linkedin-autopilot:jobs`.
+**3. Ask for a post**: `/linkedin-autopilot:linkedin before and after of the kitchen we renovated` or `… 5 cleaning tricks I use every day`. You get the text (scored for reach) and its picture or carousel in a folder, ready to paste into LinkedIn. No LinkedIn app, no token.
 
-LinkedIn access lasts 60 days. To renew it you repeat step 2, which takes a minute, and the plugin warns you 7 days before.
+**When you want it to publish on its own**, `/linkedin-autopilot:start` offers the next step, one at a time: connect LinkedIn (a free app and a token, 3 minutes; the page explains the Company Page LinkedIn asks for — create it in a minute, your posts still go to your personal profile), then `/linkedin-autopilot:cloud`, which creates your private repo, stores the secrets with the GitHub CLI, installs the workflow, creates the scheduled tasks and ends with an "all green" check.
+
+Sensible defaults, nothing to configure: review before publishing, your detected timezone, 2 posts a week, times learned from your results, and your **voice learned automatically** from what you publish and how you edit drafts (or paste 2-3 of your posts, or import LinkedIn's export — your choice). Email for job applications is asked only the first time an offer publishes an address; AI-image keys never at the start.
+
+LinkedIn access lasts 60 days: the plugin warns you 7 days before and `/linkedin-autopilot:start` (or `linkedin-autopilot renew`) opens a one-step page to paste a new token, which also updates the GitHub secret. If it expires, queued posts wait; none is lost. `linkedin-autopilot doctor --fix` repairs what it can by itself.
 
 ## Use
 
-Two commands, use one or both:
+Start with `/linkedin-autopilot:start` (it tells you the next step). Then two commands, use one or both:
 
 | Command | What it does |
 |---|---|
@@ -96,7 +100,8 @@ schedule week.json [--min-score 85] | train pack.json | lessons | token-check [-
 import-analytics export.xlsx | infographic spec.json --out img | poster spec.json --out img
 design spec.json --out img | generate-image "prompt" --out art.png [--aspect 4:5] | render-pending [--dry] | learn add --kind works --text "…" | learn remove <id>
 init-cloud <repo folder> --repo owner/name [--timezone America/Bogota]
-profile [set --role "…" --city … --country … --work-mode remote|onsite|hybrid --goal brand|job|clients]
+start | export post.txt [--image x.png] | renew | check [--email] | cloud-secrets --repo owner/name | doctor --fix | voice
+profile from-file cv.pdf | profile [set --role "…" --city … --country … --work-mode remote|onsite|hybrid --goal brand|job|clients]
 render-html design.html [--style clean-pro|warm|elegant|photo|neon-tech]
 jobs-search [--keywords "a,b"] [--location "Cali, Colombia"] [--mode remote] | jobs-read <id> | jobs-add apps.json | jobs | jobs-send | smtp-test
 ```
@@ -138,7 +143,7 @@ claude plugin validate ./plugins/linkedin-autopilot
 claude --plugin-dir ./plugins/linkedin-autopilot
 ```
 
-The 38 end-to-end tests run against a fake LinkedIn API and a fake LinkedIn Jobs. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel and infographic PDF validity, AI pictures (Gemini request, PNG decoding, full AI designs with proofreading and fallback, render-pending, never publishing a post without its picture), archive import, LinkedIn's analytics export (Spanish and English), training lessons, the automatic INSIGHTS.md analysis (joining the data copy and the export by day), the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher, the setup page, the professional profile for many trades, the design styles, the LinkedIn Jobs search and offer reading, job applications (only published emails, SMTP with the CV attached) and the MCP protocol.
+The 41 end-to-end tests run against a fake LinkedIn API and a fake LinkedIn Jobs. They cover version fallback, legacy fallback, escaping, every media type including multi-part video, retries, timezones and daylight saving, slot planning, late-post rescheduling, duplicates, carousel and infographic PDF validity, AI pictures (Gemini request, PNG decoding, full AI designs with proofreading and fallback, render-pending, never publishing a post without its picture), archive import, LinkedIn's analytics export (Spanish and English), training lessons, the automatic INSIGHTS.md analysis (joining the data copy and the export by day), the cloud autopilot (relative media, follow-up comments, `init-cloud` never copying the token), the scheduler launcher, the setup page, the professional profile for many trades, the design styles, the LinkedIn Jobs search and offer reading, job applications (only published emails, SMTP with the CV attached), PDF text and profile from a CV, automatic voice, the next-step guide, exporting without connecting, doctor --fix, the all-green check, the renewal page and the MCP protocol.
 
 ## License
 

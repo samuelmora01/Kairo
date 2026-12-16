@@ -1,19 +1,22 @@
 ---
 name: cloud
-user-invocable: false
-description: Set up the 24/7 cloud autopilot — a private GitHub repository where GitHub Actions publishes the queue every 20 minutes (no computer needed) and a weekly scheduled Claude task writes the next posts from the user's lessons. Use for "make it run by itself", "without my computer", "autopilot in the cloud", or when the user's computer can't stay on.
+description: Turn on the 24/7 cloud autopilot in one go — creates the user's private GitHub repository, stores the secrets with the GitHub CLI, installs the workflow (GitHub Actions publishes the queue every 20 minutes, no computer needed), creates the scheduled Claude tasks (weekly writer, job hunter), makes sure their network allows www.linkedin.com, and ends with an "all green" check. Use for "make it run by itself", "without my computer", "autopilot in the cloud".
 ---
 
-# Cloud autopilot
+# Cloud autopilot — one command, ends all green
 
-How it works: the user's **private** repo holds `data/` (queue, lessons, history, profile, media). GitHub Actions (free) runs the plugin's `publish-due` every 20 min with the token stored as a repository **secret**. A weekly scheduled Claude task follows `WEEKLY_WRITER.md`: reads the lessons and results, writes the week (carousels included) and queues it.
+Work in the user's language. Do every step yourself when you have the tools; ask the user only for what only they can do (log in to GitHub, approve a prompt). Never put the token or any secret in the chat or in a file of the repo.
 
-1. Ask which approval mode they want and write it in `profile.md`: **autopilot** (publishes without asking), **veto** (the weekly task writes `data/PLAN.md` and the posts go out unless the user deletes them from `data/queue.json`), or **review**.
-2. The user creates an empty **private** repository (never public: it holds their history). Clone it.
-3. `linkedin_init_cloud` with the clone's path and `owner/name` (and their timezone). It writes the workflow, `WEEKLY_WRITER.md`, a README, and copies lessons/history/profile/voice (never the token). Commit and push it as the user.
-4. Tell the user, step by step, to add in GitHub → repo → Settings → Secrets and variables → Actions:
-   - secret `LINKEDIN_ACCESS_TOKEN` (their token — they paste it there, never in the chat),
-   - variable `LINKEDIN_TOKEN_EXPIRES_AT` (e.g. `2027-02-13`), so the workflow fails and GitHub emails them 7 days before expiry.
-   Then Actions → "LinkedIn autopilot" → **Run workflow** once: it must be green.
-5. Weekly writer: create a scheduled task (Claude Code on the web: Routines / `/schedule`, or `claude -p` from cron) that runs weekly, e.g. Sunday evening, with the prompt `Follow WEEKLY_WRITER.md in <owner/name>`. The scheduled session MUST have the private repository attached: select it when creating the task. If you create the task with a tool that cannot attach repositories, first start a session with the private repo as its source and point the task at that session (it keeps the access); test it once with "run now" and check it could pull and push.
-6. Explain the limits honestly: LinkedIn's API doesn't let self-serve apps read comments, the feed or analytics, so replying to comments stays with the user, and once a month they can export Analytics → Content (Excel) and run `/linkedin-autopilot:linkedin` with it so the lessons keep improving.
+1. **Check what exists.** `linkedin_status`: connected? (Not connected is fine: the queue simply waits until they connect.) `gh auth status` (if `gh` is missing or logged out: ask them to install https://cli.github.com and run `gh auth login` in their terminal, or fall back to the manual steps at the end).
+2. **Private repository.** Default name `<their GitHub user>/linkedin-autopilot-data`. If it does not exist: `gh repo create <owner>/linkedin-autopilot-data --private --clone` (in a Claude cloud session without `gh`: create it with `gh api user/repos -f name=linkedin-autopilot-data -F private=true` and attach it with `add_repo`). It must be **private**: it holds their history.
+3. **Fill it.** `linkedin_init_cloud` with the clone's path, `owner/name` and their timezone (workflow, `WEEKLY_WRITER.md`, `JOB_HUNTER.md`, README, a copy of profile/lessons/history/voice — never the token; it also remembers the repo locally so renewals update its secret). Commit as the repository owner and push.
+4. **Secrets, without the chat.** `linkedin_doctor` with `push_secrets: "<owner/name>"` (runs `gh secret set` with the local token, its expiry date as a variable, and SMTP / image keys if they are in the environment). If `gh` is not available, tell them exactly: repo → Settings → Secrets and variables → Actions → `LINKEDIN_ACCESS_TOKEN` (and the variable `LINKEDIN_TOKEN_EXPIRES_AT`).
+   Approval mode: keep what profile.md says (default `review`; `veto` → `data/PLAN.md` and posts go out unless deleted; `autopilot` → publishes without asking). Ask only if the user has not chosen.
+5. **Scheduled tasks.** Create them with your scheduling tool (or ask the user to, at claude.ai/code → Scheduled / `/schedule`), each with the private repository attached:
+   - weekly writer, e.g. Sunday evening: prompt `Follow WEEKLY_WRITER.md in <owner/name>`;
+   - job hunter, only if they want a job and have a CV: Monday and Thursday early: `Follow JOB_HUNTER.md in <owner/name>`.
+   Their network must allow **www.linkedin.com** (job search and token checks) and github.com: in a Claude cloud environment check it (`get_environment`) and, if it is missing, propose adding `www.linkedin.com` to the allowed hosts (the user approves it); otherwise tell them where: the environment's settings → Network. This is what blocked job searches before.
+6. **All green.** `gh workflow run linkedin-autopilot.yml -R <owner/name> -f check=true` and `gh run watch` (it runs `cli.js check`: token valid, queue publishable in a dry run, pictures, LinkedIn Jobs reachable, email test if configured). Locally also `linkedin_doctor` with `cloud: true`. Fix any ✘ and repeat until everything is green, then run each scheduled task once ("run now") and check it could pull and push.
+7. Finish in 4 lines: repo, when posts go out, what runs by itself (publishing, statistics, weekly posts, job search), and the only things left for them: replying to comments, and renewing LinkedIn access every 60 days in 1 minute (the plugin warns 7 days before; `/linkedin-autopilot:start` opens the one-step page and updates the secret; queued posts wait, none is lost).
+
+Manual fallback (no `gh`): the steps returned by `linkedin_init_cloud` (`next_steps`).

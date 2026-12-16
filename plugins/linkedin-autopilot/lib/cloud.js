@@ -56,6 +56,8 @@ function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'sam
       if (fs.existsSync(src) && path.resolve(src) !== path.join(data, f)) { fs.copyFileSync(src, path.join(data, f)); copied.push(f); }
     }
   }
+  // Remember the repository locally: the renewal page updates its secret, start/doctor know the cloud is on.
+  try { if (dataRepo && !dataRepo.includes('<')) require('./planner').saveSettings({ cloud_repo: dataRepo }); } catch { /* read-only data dir */ }
   const settingsFile = path.join(data, 'settings.json');
   if (timezone || !fs.existsSync(settingsFile)) {
     const s = fs.existsSync(settingsFile) ? JSON.parse(fs.readFileSync(settingsFile, 'utf8')) : {};
@@ -66,14 +68,79 @@ function initCloud({ dir, dataRepo = '<owner>/<private-repo>', pluginRepo = 'sam
   return { repo_folder: root, written, copied_from_local_data: copied, never_copied: 'credentials.json (the token goes in a GitHub secret)', next_steps: steps(dataRepo) };
 }
 
+// ---- one-command cloud: secrets through the GitHub CLI and an "all green" check ----------
+function gh(args, input) {
+  const { execFileSync } = require('child_process');
+  return execFileSync('gh', args, { encoding: 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'] });
+}
+
+/**
+ * Store the local LinkedIn token (and SMTP / image keys when present in the environment) as
+ * secrets of the private repo with `gh secret set` — the values never appear in the chat.
+ */
+function pushSecrets(repo, { env = process.env } = {}) {
+  if (!repo || !/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error('Give the private repository as owner/name.');
+  try { gh(['--version']); } catch { throw new Error('The GitHub CLI (gh) is not installed or not logged in: install it from https://cli.github.com and run `gh auth login`, or add the secrets by hand (Settings → Secrets and variables → Actions).'); }
+  const done = [];
+  const skipped = [];
+  const creds = store.loadCredentials();
+  if (creds && creds.access_token && store.tokenStatus(creds).ok) {
+    gh(['secret', 'set', 'LINKEDIN_ACCESS_TOKEN', '--repo', repo], creds.access_token);
+    done.push('secret LINKEDIN_ACCESS_TOKEN');
+    if (creds.expires_at) { gh(['variable', 'set', 'LINKEDIN_TOKEN_EXPIRES_AT', '--repo', repo, '--body', String(creds.expires_at).slice(0, 10)]); done.push('variable LINKEDIN_TOKEN_EXPIRES_AT'); }
+  } else skipped.push('LINKEDIN_ACCESS_TOKEN (not connected yet: posts stay in the queue until you connect)');
+  for (const k of ['SMTP_USER', 'SMTP_PASSWORD', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'GEMINI_API_KEY']) {
+    const v = store.envValue(k);
+    if (v) { gh(['secret', 'set', k, '--repo', repo], v); done.push(`secret ${k}`); }
+  }
+  try { require('./planner').saveSettings({ cloud_repo: repo }); } catch { /* ignore */ }
+  return { repo, done, skipped };
+}
+
+/**
+ * The "all green" check after setting up (locally or in GitHub Actions): token valid, the queue
+ * can be published (dry run), pictures can be drawn, LinkedIn Jobs is reachable from this network,
+ * and the email, if configured (sends a real test only with email: true).
+ */
+async function cloudCheck({ email = false } = {}) {
+  const checks = [];
+  const add = (check, ok, detail, optional = false) => checks.push({ check, ok, detail, ...(optional ? { optional: true } : {}) });
+  const tok = store.tokenStatus();
+  if (tok.ok) {
+    try { add('LinkedIn token', true, `${(await require('./linkedin').whoami()).name} — ${tok.message}`); }
+    catch (e) { add('LinkedIn token', false, `LinkedIn rejected it: ${e.message}. Renew it: linkedin-autopilot renew`); }
+  } else add('LinkedIn token', false, tok.message, !store.loadCredentials());
+  const q = store.loadQueue().filter((x) => x.status === 'scheduled');
+  const missing = q.flatMap((x) => [].concat(x.images || [], x.document || []).filter((m) => !fs.existsSync(path.isAbsolute(m) ? m : path.join(store.dataDir(), m))).map((m) => `${x.id}: ${m}`));
+  const toRender = q.filter((x) => x.render && !x.render.done).length;
+  add('Queue ready to publish (dry run)', missing.length === 0, missing.length ? `missing media: ${missing.join(', ')}` : `${q.length} scheduled, ${toRender} picture(s) to draw before their time, nothing published by this check`);
+  const chrome = require('./htmldesign').findChrome();
+  add('Pictures (Chrome)', !!chrome || toRender === 0, chrome ? path.basename(chrome) : 'no Chrome here: designs are drawn in GitHub Actions (ubuntu has Chrome)', true);
+  try {
+    const lj = require('./linkedinjobs');
+    const kw = require('./profession').loadProfile().derived.jobs.keywords[0] || 'empleo';
+    const res = await fetch(lj.searchUrl({ keywords: kw, days: 7 }), { headers: { 'user-agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(20000) });
+    add('LinkedIn Jobs reachable (www.linkedin.com)', res.ok || res.status === 429, res.ok ? 'ok' : `answered ${res.status}${res.status === 429 ? ' (rate limit: reachable, try later)' : ''}`);
+  } catch (e) {
+    add('LinkedIn Jobs reachable (www.linkedin.com)', false, `blocked or offline (${e.cause ? e.cause.code || e.cause.message : e.message}). In a Claude cloud environment allow www.linkedin.com in its network settings.`);
+  }
+  const smtp = require('./mailer').smtpConfig();
+  if (!smtp) add('Email for job applications', true, 'not configured (only needed when an offer publishes an email)', true);
+  else if (email) {
+    try { await require('./mailer').sendMail({ to: smtp.user, subject: 'linkedin-autopilot: prueba de correo', text: 'Si lees esto, el envío de postulaciones funciona.' }, smtp); add('Email for job applications', true, `test email sent to ${smtp.user}`); }
+    catch (e) { add('Email for job applications', false, e.message); }
+  } else add('Email for job applications', true, `configured (${smtp.user}); run with --email to send a test`);
+  const required = checks.filter((c) => !c.optional);
+  return { all_green: required.every((c) => c.ok), checks };
+}
+
 function steps(dataRepo) {
   return [
     `Commit and push this folder to the PRIVATE repository ${dataRepo}.`,
-    'GitHub → the repository → Settings → Secrets and variables → Actions → New repository secret: LINKEDIN_ACCESS_TOKEN = your token.',
-    'Same page, Variables tab: LINKEDIN_TOKEN_EXPIRES_AT = the expiry date (e.g. 2027-02-13) so the workflow warns you 7 days before.',
-    'Pictures need nothing: Claude designs each infographic in HTML and Chrome draws it (free). Optional AI art: the secrets CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN (free Workers AI) or GEMINI_API_KEY.',
-    'Actions tab → "LinkedIn autopilot" → Run workflow once to check it is green.',
-    'Create a weekly scheduled Claude task (claude.ai/code → Scheduled, or /schedule) whose prompt is: "Follow WEEKLY_WRITER.md in ' + dataRepo + '".',
+    `Secrets without the chat: \`linkedin-autopilot cloud-secrets --repo ${dataRepo}\` (GitHub CLI). By hand: GitHub → the repository → Settings → Secrets and variables → Actions → secret LINKEDIN_ACCESS_TOKEN = your token, and the variable LINKEDIN_TOKEN_EXPIRES_AT = its expiry date (e.g. 2027-02-13).`,
+    'Pictures need nothing: Claude designs each one in HTML and Chrome draws it (free). AI art and email (SMTP) are optional and only asked when needed.',
+    `Actions → "LinkedIn autopilot" → Run workflow with "All-green check" ticked (or \`gh workflow run linkedin-autopilot.yml -R ${dataRepo} -f check=true\`): it must be green.`,
+    `Weekly scheduled Claude task with the private repo attached: "Follow WEEKLY_WRITER.md in ${dataRepo}" (and, to look for a job, "Follow JOB_HUNTER.md in ${dataRepo}"). Its network must allow www.linkedin.com.`,
   ];
 }
 
@@ -115,4 +182,4 @@ Set \`"status": "done"\` to stop it.
 `;
 }
 
-module.exports = { initCloud, FORMAT_EXPERIMENT };
+module.exports = { initCloud, pushSecrets, cloudCheck, FORMAT_EXPERIMENT };

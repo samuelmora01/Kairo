@@ -91,6 +91,8 @@ function addApplication(a, { now = new Date() } = {}) {
   list.push(item);
   save(list);
   writePending();
+  // Progressive setup: the email account is asked only now, the first time it is needed.
+  if (item.channel === 'email' && !mailer.smtpConfig()) return { ...item, needs_smtp: 'This offer publishes an email: to send it automatically the user needs SMTP_USER / SMTP_PASSWORD (Gmail: an app password). Until then it waits in jobs/PENDIENTES.md.' };
   return item;
 }
 

@@ -73,6 +73,7 @@ function importArchive(p) {
   const samples = posts.sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 40).sort((a, b) => b.text.length - a.text.length).slice(0, 12);
   const md = `# Voice samples (imported ${new Date().toISOString().slice(0, 10)})\n\nReal posts by the user. Match their vocabulary, sentence length, tone and formatting — not their topics.\n\n` + samples.map((s, i) => `## Sample ${i + 1} (${s.date || 'undated'})\n\n${s.text}\n`).join('\n');
   fs.writeFileSync(store.file('voice-samples.md'), md);
+  try { if (fs.existsSync(store.file('profile.md'))) require('./profession').saveProfile({ voice: 'archive' }); } catch { /* keep going */ }
   return { found: posts.length, added_to_history: added, voice_samples: samples.length, voice_file: store.file('voice-samples.md'), matched_with_analytics: merged, insights };
 }
 

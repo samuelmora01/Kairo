@@ -1195,3 +1195,133 @@ test('LinkedIn Jobs: searches with the profile (keywords, city, work mode), read
     fs.rmSync(path.join(home, 'profile.md'), { force: true });
   }
 });
+
+// ---------- fewer setup steps: PDF profile, voice, start, export, doctor --fix, cloud check, renew ----------
+test('profile from a CV or LinkedIn PDF: text extracted with no dependencies, fields deduced, only the rest asked', () => {
+  const { pdfText } = require('../lib/pdftext');
+  const prof = require('../lib/profession');
+  const pdf = path.join(home, 'media', 'cv-test.pdf');
+  require('../lib/carousel').makeCarousel([{ title: 'Ana María Pérez', body: 'Auxiliar de aseo · Cali, Valle del Cauca, Colombia' }, { title: 'Experiencia', body: 'Operaria de limpieza — Brillo (2016 - 2019)' }], { output: pdf });
+  const t = pdfText(pdf);
+  assert.match(t.text, /Auxiliar de aseo/);
+  assert.match(t.text, /María Pérez/, 'accents and WinAnsi text decoded');
+  assert.match(t.text, /Cali, Valle del Cauca,\s+Colombia/);
+  // Flate-compressed stream with a ToUnicode map (how Chrome, Word and LinkedIn write PDFs).
+  const zlib = require('node:zlib');
+  const cmap = '/CIDInit /ProcSet findresource begin 12 dict begin begincmap 1 begincodespacerange <0000> <FFFF> endcodespacerange 3 beginbfchar <0001> <0041> <0002> <00F1> <0003> <0061> endbfchar endcmap end end';
+  const content = zlib.deflateSync(Buffer.from('BT /F1 12 Tf 1 0 0 1 10 700 Tm <000100020003> Tj ET BT /F1 12 Tf 1 0 0 1 10 680 Tm <0003> Tj ET'));
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type0 /BaseFont /X /ToUnicode 6 0 R >>',
+  ];
+  let body = '%PDF-1.7\n';
+  objs.forEach((o, i) => { body += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const buf = Buffer.concat([Buffer.from(body + `5 0 obj\n<< /Length ${content.length} /Filter /FlateDecode >>\nstream\n`, 'latin1'), content, Buffer.from(`\nendstream\nendobj\n6 0 obj\n<< /Length ${cmap.length} >>\nstream\n${cmap}\nendstream\nendobj\n%%EOF`, 'latin1')]);
+  assert.strictEqual(pdfText(buf).text, 'Aña\na');
+  assert.throws(() => pdfText(Buffer.from('hola')), /Not a PDF/);
+
+  const li = 'Contactar\nana@example.com\nwww.linkedin.com/in/carlos\nCarlos Andrés Gómez\nArquitecto | Diseño de vivienda sostenible\nMedellín, Antioquia, Colombia\nExperiencia\nEstudio Verde\nArquitecto líder de proyectos\nenero de 2018 - Present (6 años 11 meses)\nConstructora Sur\nArquitecto residente de obra\njunio de 2012 - diciembre de 2017 (5 años 7 meses)';
+  const r = prof.profileFromText(li, { now: new Date('2026-12-16') });
+  assert.strictEqual(r.fields.name, 'Carlos Andrés Gómez');
+  assert.strictEqual(r.fields.role, 'Arquitecto');
+  assert.strictEqual(r.fields.city, 'Medellín');
+  assert.strictEqual(r.fields.country, 'Colombia');
+  assert.strictEqual(r.fields.level, 'senior');
+  assert.strictEqual(r.family, 'architecture');
+  assert.match(r.fields.job_keywords, /Arquitecto residente de obra/);
+  assert.deepStrictEqual(r.missing, ['goal', 'work_mode'], 'only what a CV cannot say');
+  const file = prof.profileFromFile(pdf);
+  assert.strictEqual(file.fields.role, 'Auxiliar de aseo');
+  assert.strictEqual(file.family, 'cleaning');
+});
+
+test('voice: auto by default, learns from published posts and edits; pasted samples; export and next step without connecting', async () => {
+  reset();
+  const voice = require('../lib/voice');
+  const onb = require('../lib/onboarding');
+  fs.rmSync(path.join(home, 'profile.md'), { force: true });
+  fs.rmSync(path.join(home, 'voice-samples.md'), { force: true });
+  assert.strictEqual(voice.mode(), 'auto');
+  assert.strictEqual(onb.nextStep().next.id, 'profile');
+  require('../lib/profession').saveProfile({ role: 'Enfermera jefe', city: 'Lima', country: 'Perú', goal: 'job', language: 'es' });
+  assert.strictEqual(onb.nextStep().next.id, 'first_post');
+  assert.strictEqual(onb.nextStep().defaults.posts_per_week, 2);
+  // No connection: the post is saved to paste by hand.
+  const prevTok = process.env.LINKEDIN_ACCESS_TOKEN;
+  delete process.env.LINKEDIN_ACCESS_TOKEN;
+  try {
+    const img = path.join(home, 'media', 'x.png');
+    fs.writeFileSync(img, 'png');
+    const ex = onb.exportPost({ text: 'Lo que nadie ve de un turno de noche en urgencias.\n\nTres cosas que aprendí.\n\n¿Cuál fue tu turno más difícil?', images: [img] });
+    assert.ok(fs.existsSync(path.join(ex.folder, 'post.txt')));
+    assert.ok(fs.existsSync(path.join(ex.folder, 'imagen-1.png')));
+    assert.ok(ex.how_to_post.length >= 3);
+    const ns = onb.nextStep();
+    assert.ok(ns.state.first_post);
+    assert.ok(!ns.next || ns.next.optional, 'after the first post everything left is optional (connecting included)');
+  } finally { process.env.LINKEDIN_ACCESS_TOKEN = prevTok; }
+  // Auto voice: publishing rebuilds voice-samples.md.
+  store.recordPublished({ text: 'Mi primer post real sobre prevención de caídas en pacientes mayores, con tres pasos simples.', format: 'text', tags: [] });
+  assert.match(fs.readFileSync(path.join(home, 'voice-samples.md'), 'utf8'), /prevención de caídas/);
+  assert.ok(voice.recordEdit('Texto viejo del borrador', 'Texto nuevo y más corto', 'abc'));
+  assert.strictEqual(voice.status().recent_edits.at(-1).ref, 'abc');
+  const added = voice.addSamples(['Un post pegado por la usuaria que habla de su vocación y de cómo empezó en enfermería hace diez años.']);
+  assert.strictEqual(added.added, 1);
+  assert.strictEqual(voice.mode(), 'samples');
+  assert.match(fs.readFileSync(path.join(home, 'voice-samples.md'), 'utf8'), /Pasted sample 1/);
+  fs.rmSync(path.join(home, 'profile.md'), { force: true });
+});
+
+test('doctor --fix repairs what it can; cloud check is all green or says exactly what is missing; renew page', async () => {
+  reset();
+  const onb = require('../lib/onboarding');
+  fs.rmSync(path.join(home, 'ready'), { recursive: true, force: true });
+  const settings = store.readJson('settings.json', {});
+  store.writeJson('settings.json', { ...settings, timezone: undefined });
+  fs.writeFileSync(path.join(home, 'profile.md'), '# Mi perfil de LinkedIn\n\n- Quién soy: Vendedor de seguros\n- Idioma: español\n');
+  const q = store.addToQueue({ text: 'Post que falló por la red', publish_at: new Date(Date.now() + 86400000).toISOString() });
+  store.updateQueueItem(q.id, { status: 'failed', last_error: 'fetch failed (ECONNRESET)' });
+  const f = await onb.doctorFix();
+  assert.ok(f.fixed.some((x) => /ready/.test(x)));
+  assert.ok(f.fixed.some((x) => /timezone/.test(x)));
+  assert.ok(f.fixed.some((x) => /profile\.md/.test(x)));
+  assert.ok(f.fixed.some((x) => /back in the queue/.test(x)));
+  assert.strictEqual(store.loadQueue().find((x) => x.id === q.id).status, 'scheduled');
+  assert.match(fs.readFileSync(path.join(home, 'profile.md'), 'utf8'), /Familia de oficio: Ventas/);
+  store.writeJson('settings.json', { ...store.readJson('settings.json', {}), timezone: 'America/Bogota' });
+
+  const srv = http.createServer((req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<li></li>'); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  process.env.LINKEDIN_JOBS_BASE = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    const c = await require('../lib/cloud').cloudCheck();
+    const by = Object.fromEntries(c.checks.map((x) => [x.check, x]));
+    assert.ok(by['LinkedIn token'].ok, JSON.stringify(by['LinkedIn token']));
+    assert.ok(by['LinkedIn Jobs reachable (www.linkedin.com)'].ok);
+    assert.ok(by['Queue ready to publish (dry run)'].ok);
+    assert.strictEqual(c.all_green, true, JSON.stringify(c.checks));
+    srv.close();
+    process.env.LINKEDIN_JOBS_BASE = 'http://127.0.0.1:9';
+    const bad = await require('../lib/cloud').cloudCheck();
+    assert.strictEqual(bad.all_green, false);
+    assert.match(bad.checks.find((x) => /Jobs/.test(x.check)).detail, /www\.linkedin\.com/);
+  } finally { delete process.env.LINKEDIN_JOBS_BASE; srv.close(); }
+  store.removeFromQueue(q.id);
+
+  const w = require('../lib/wizard');
+  const { url } = await w.startWizard({ port: 0, open: false, renew: true });
+  try {
+    const html = await (await fetch(url)).text();
+    assert.match(html, /RENEW=true/);
+    assert.doesNotThrow(() => new Function(html.match(/<script>([\s\S]*)<\/script>/)[1]));
+    const base = url.split('?')[0]; const k = url.split('k=')[1];
+    assert.strictEqual((await fetch(`${base}shot/1?k=${k}`)).status, 404, 'no screenshot yet: nothing shown');
+    const pdf = path.join(home, 'media', 'cv-test.pdf');
+    const cv = await (await fetch(`${base}api/cv?k=${k}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Hoja de vida.pdf', data: fs.readFileSync(pdf).toString('base64') }) })).json();
+    assert.strictEqual(cv.fields.role, 'Auxiliar de aseo');
+    assert.ok(fs.existsSync(path.join(home, 'uploads', 'Hoja de vida.pdf')));
+  } finally { w.stopWizard(); }
+  fs.rmSync(path.join(home, 'profile.md'), { force: true });
+});

@@ -56,14 +56,14 @@ function saveCredentials(creds) {
 }
 
 function tokenStatus(creds = loadCredentials()) {
-  if (!creds) return { ok: false, message: 'Not connected. Run the setup (/linkedin-autopilot:linkedin).' };
+  if (!creds) return { ok: false, message: 'Not connected (optional): posts can be written and exported to paste by hand. To publish automatically run /linkedin-autopilot:start.' };
   const tok = String(creds.access_token || '');
   if (tok.length < 30 || /^[A-Z_]+$/.test(tok) || /\s/.test(tok)) return { ok: false, source: creds.source, placeholder: true, message: 'The LinkedIn token is not a real token (placeholder or incomplete). Paste the whole access token from LinkedIn\'s token generator (in cloud mode: the LINKEDIN_ACCESS_TOKEN secret).' };
   if (!creds.expires_at) return { ok: true, source: creds.source, message: 'Token present (expiry unknown).' };
   const ms = new Date(creds.expires_at).getTime() - Date.now();
   const days = Math.floor(ms / 86400000);
-  if (ms <= 0) return { ok: false, source: creds.source, days_left: 0, message: 'The LinkedIn token EXPIRED. Run `linkedin-autopilot auth` again.' };
-  return { ok: true, source: creds.source, days_left: days, expires_at: creds.expires_at, message: days <= 7 ? `Token expires in ${days} days: renew it soon with \`linkedin-autopilot auth\`.` : `Token valid for ${days} more days.` };
+  if (ms <= 0) return { ok: false, source: creds.source, days_left: 0, message: 'The LinkedIn token EXPIRED. Renew it in 1 step: /linkedin-autopilot:start or `linkedin-autopilot renew` (queued posts wait, none is lost).' };
+  return { ok: true, source: creds.source, days_left: days, expires_at: creds.expires_at, message: days <= 7 ? `Token expires in ${days} days: renew it in 1 step with /linkedin-autopilot:start or \`linkedin-autopilot renew\`.` : `Token valid for ${days} more days.` };
 }
 
 // ---- queue (LinkedIn's API cannot schedule member posts, so we do) -----
@@ -111,6 +111,8 @@ function recordPublished(entry) {
   const h = loadHistory();
   h.push({ published_at: new Date().toISOString(), metrics: [], ...entry });
   writeJson('history.json', h);
+  // Voice "auto": every published post teaches the plugin how the user writes.
+  try { require('./voice').refresh(); } catch { /* never block publishing */ }
 }
 
 function logMetrics(postRef, metrics) {

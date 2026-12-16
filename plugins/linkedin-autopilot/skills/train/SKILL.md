@@ -7,6 +7,8 @@ argument-hint: "[pasted posts / chat, a file path, or nothing to start an interv
 
 # Train the plugin on the user's real history
 
+Voice, three options (the user picks; default **auto**, nothing to do): **auto** — start with a neutral tone for their trade; every published post, its results and every edit they make to a draft teach the plugin by itself (`voice-samples.md` and `voice-edits.json` are rebuilt automatically); **samples** — they paste 2-3 of their posts (`linkedin_profile` `action: "voice"`, `voice_action: "add_samples"`); **archive** — LinkedIn's full data export (`linkedin_import_archive`). Turn repeated edits in `voice-edits.json` into `style` lessons.
+
 Material: $ARGUMENTS
 
 Goal: after this, `linkedin_learn list` + `voice-samples.md` + the history are enough for any future session to write posts that sound like the user and repeat what got them reach, without asking again.

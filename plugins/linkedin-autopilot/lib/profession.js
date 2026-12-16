@@ -190,6 +190,7 @@ const LABELS = {
   per_week: ['posts por semana', 'posts per week'],
   timezone: ['zona horaria', 'timezone'],
   approval: ['approval', 'aprobación', 'aprobacion'],
+  voice: ['voz', 'voice'],
 };
 
 const clean = (s) => String(s == null ? '' : s).trim();
@@ -329,9 +330,9 @@ function parseProfile(md) {
 }
 
 const L = {
-  es: { title: 'Mi perfil de LinkedIn', name: 'Nombre', role: 'Profesión u oficio', sector: 'Sector', level: 'Nivel de experiencia', city: 'Ciudad', country: 'País', goal: 'Objetivo', language: 'Idioma', work_mode: 'Modalidad de trabajo', topics: 'Temas (pilares)', audience: 'Para quién escribo', tone: 'Tono', style: 'Estilo visual', job_keywords: 'Palabras clave de empleo', per_week: 'Posts por semana', timezone: 'Zona horaria', derived: 'Derivado (lo usa el plugin; edita los campos de arriba para cambiarlo)', ideas: 'Ideas de contenido para tu oficio', proof: 'Datos que dan credibilidad', notes: 'Notas',
+  es: { title: 'Mi perfil de LinkedIn', name: 'Nombre', role: 'Profesión u oficio', sector: 'Sector', level: 'Nivel de experiencia', city: 'Ciudad', country: 'País', goal: 'Objetivo', language: 'Idioma', work_mode: 'Modalidad de trabajo', topics: 'Temas (pilares)', audience: 'Para quién escribo', tone: 'Tono', style: 'Estilo visual', job_keywords: 'Palabras clave de empleo', per_week: 'Posts por semana', timezone: 'Zona horaria', voice: 'Voz', derived: 'Derivado (lo usa el plugin; edita los campos de arriba para cambiarlo)', ideas: 'Ideas de contenido para tu oficio', proof: 'Datos que dan credibilidad', notes: 'Notas',
     goals: { brand: 'marca personal', job: 'conseguir empleo', clients: 'conseguir clientes' }, modes: { remote: 'remoto', onsite: 'presencial', hybrid: 'híbrido', any: 'cualquiera' }, levels: { entry: 'junior / sin experiencia', mid: 'intermedio', senior: 'senior', lead: 'líder / gerente', owner: 'independiente / dueño de negocio' } },
-  en: { title: 'My LinkedIn profile', name: 'Name', role: 'Profession or trade', sector: 'Sector', level: 'Experience level', city: 'City', country: 'Country', goal: 'Goal', language: 'Language', work_mode: 'Work mode', topics: 'Topics (pillars)', audience: 'Audience', tone: 'Tone', style: 'Visual style', job_keywords: 'Job keywords', per_week: 'Posts per week', timezone: 'Timezone', derived: 'Derived (used by the plugin; edit the fields above to change it)', ideas: 'Content ideas for your trade', proof: 'Facts that build credibility', notes: 'Notes',
+  en: { title: 'My LinkedIn profile', name: 'Name', role: 'Profession or trade', sector: 'Sector', level: 'Experience level', city: 'City', country: 'Country', goal: 'Goal', language: 'Language', work_mode: 'Work mode', topics: 'Topics (pillars)', audience: 'Audience', tone: 'Tone', style: 'Visual style', job_keywords: 'Job keywords', per_week: 'Posts per week', timezone: 'Timezone', voice: 'Voice', derived: 'Derived (used by the plugin; edit the fields above to change it)', ideas: 'Content ideas for your trade', proof: 'Facts that build credibility', notes: 'Notes',
     goals: { brand: 'personal brand', job: 'get a job', clients: 'get clients' }, modes: { remote: 'remote', onsite: 'on-site', hybrid: 'hybrid', any: 'any' }, levels: { entry: 'entry level', mid: 'mid level', senior: 'senior', lead: 'lead / manager', owner: 'self-employed / business owner' } },
 };
 
@@ -361,6 +362,7 @@ function profileMarkdown(p = {}) {
     line('per_week', v(p.per_week)),
     line('timezone', v(p.timezone)),
     `- approval: ${p.approval === 'autopilot' || p.approval === 'veto' ? p.approval : 'review'}`,
+    line('voice', /pega|paste|sample|muestra/i.test(clean(p.voice)) ? 'samples' : /archiv|export|import/i.test(clean(p.voice)) ? 'archive' : 'auto'),
     '',
     `## ${t.derived}`,
     '',
@@ -384,6 +386,80 @@ function loadProfile() {
   return { exists: true, file: f, fields: rest, derived: deriveProfile(fields) };
 }
 
+// ---- profile from a CV or LinkedIn's "Save to PDF" ------------------------------------
+const COUNTRIES = ['Colombia', 'México', 'Mexico', 'Perú', 'Peru', 'Chile', 'Argentina', 'Ecuador', 'Venezuela', 'Bolivia', 'Paraguay', 'Uruguay', 'España', 'Spain', 'Costa Rica', 'Panamá', 'Panama', 'Guatemala', 'Honduras', 'El Salvador', 'Nicaragua', 'República Dominicana', 'Dominican Republic', 'Puerto Rico', 'Cuba', 'Estados Unidos', 'United States', 'Canadá', 'Canada', 'Brasil', 'Brazil', 'Reino Unido', 'United Kingdom', 'Alemania', 'Germany', 'Francia', 'France', 'Italia', 'Italy', 'Portugal', 'Australia', 'Irlanda', 'Ireland', 'Países Bajos', 'Netherlands'];
+const MONTHS = 'enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre|ene|feb|mar|abr|may|jun|jul|ago|sep|oct|nov|dic|january|february|march|april|june|july|august|september|october|november|december|jan|aug|dec';
+const DATE_RANGE = new RegExp(`\\b((?:19|20)\\d{2})\\s*[-–—]\\s*(?:(?:${MONTHS})\\.?\\s+(?:de\\s+)?)?((?:19|20)\\d{2}|present[e]?|actual(?:idad|mente)?|hoy|now|current|la fecha)\\b`, 'i');
+const NOISE = /@|https?:|www\.|linkedin\.com|\+?\d[\d\s().-]{7,}|^(contactar|contact|aptitudes|top skills|languages|idiomas|certific|resumen|summary|extracto|experiencia|experience|educaci[oó]n|education|page \d|p[aá]gina \d)/i;
+
+/**
+ * Guess the professional profile from the text of a CV or a LinkedIn profile PDF. Returns
+ * { fields, family, found, missing, evidence }: only what the text shows; ask the rest.
+ */
+function profileFromText(text, { now = new Date() } = {}) {
+  const lines = String(text || '').split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const fields = {};
+  const evidence = {};
+  // Name: a short line of capitalised words near the top.
+  const nameLine = lines.slice(0, 8).find((l) => !NOISE.test(l) && /^[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+(\s+(de|del|la|y|[A-ZÁÉÍÓÚÑ][a-záéíóúñü.]+)){1,5}$/.test(l) && FAMILIES.every((f) => !f.match.test(l)));
+  if (nameLine) fields.name = nameLine;
+  // Role: the first line near the top that names a trade (the CV title or LinkedIn headline).
+  const head = lines.slice(0, 15).filter((l) => !NOISE.test(l) && l !== nameLine && l.length <= 120);
+  let roleLine = head.find((l) => detectFamily(l).id !== 'general');
+  // Experience titles: the line with a date range, or the one just before it.
+  const titles = [];
+  let earliest = null;
+  lines.forEach((l, i) => {
+    const m = l.match(DATE_RANGE);
+    if (!m) return;
+    earliest = Math.min(earliest || 9999, Number(m[1]));
+    const own = l.split(/\s[—–-]\s|\(|\b(?:19|20)\d{2}\b|\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre|january|february|march|april|may|june|july|august|september|october|november|december)\b/i)[0].trim();
+    const t = own.length >= 3 && /[a-záéíóúñ]{3}/i.test(own) ? own : lines[i - 1];
+    if (t && !NOISE.test(t) && t.length <= 80 && !titles.includes(t)) titles.push(t);
+  });
+  if (!roleLine && titles.length) roleLine = titles[0];
+  if (roleLine) {
+    const parts = roleLine.split(/\s*[|·•]\s*|\s[—–-]\s/).filter(Boolean);
+    fields.role = (parts.find((x) => detectFamily(x).id !== 'general') || parts[0]).trim();
+    evidence.role = roleLine;
+  }
+  const fam = detectFamily(fields.role, titles.join(' · '));
+  // Place: "City, Region, Country" or "City, Country".
+  const cre = new RegExp(`(?:^|[·|,;]\\s*)([A-ZÁÉÍÓÚÑ][\\wáéíóúñü .'-]{1,40}?)(?:,\\s*[\\wáéíóúñü .'-]{2,40})?,\\s*(${COUNTRIES.map((c) => c.replace(/ /g, '\\s+')).join('|')})\\b`, 'i');
+  for (const l of lines.slice(0, 40)) {
+    const m = l.match(cre);
+    if (m) { fields.city = m[1].trim(); fields.country = m[2].trim(); evidence.place = l; break; }
+  }
+  if (!fields.country) {
+    const c = COUNTRIES.find((x) => new RegExp(`\\b${x}\\b`, 'i').test(lines.slice(0, 40).join(' ')));
+    if (c) fields.country = c;
+  }
+  // Level: years since the first job, or a lead title.
+  if (earliest && earliest < 9999) {
+    const years = now.getFullYear() - earliest;
+    fields.level = /jefe|gerente|director|coordinador|l[ií]der|head|manager|lead/i.test(fields.role || '') ? 'lead' : years < 2 ? 'entry' : years < 8 ? 'mid' : 'senior';
+    evidence.level = `${years} years since ${earliest}`;
+  }
+  // Job keywords: the role plus other titles of the same trade.
+  const same = titles.filter((t) => detectFamily(t).id === fam.id && fold(t) !== fold(fields.role || ''));
+  if (fields.role) fields.job_keywords = [primaryTitle(fields.role), ...same.map(primaryTitle)].filter((x, i, a) => x && a.findIndex((y) => fold(y) === fold(x)) === i).slice(0, 4).join(', ');
+  if (/\b(remoto|remote|teletrabajo|home office)\b/i.test(text)) evidence.mentions_remote = true;
+  const found = Object.keys(fields);
+  const missing = ['role', 'city', 'country'].filter((k) => !fields[k]).concat(['goal', 'work_mode']);
+  return { fields, family: fam.id, found, missing, evidence, experience_titles: titles.slice(0, 8) };
+}
+
+/** profileFromText on a file: .pdf (text extracted here), .txt or .md. */
+function profileFromFile(file) {
+  const raw = /\.pdf$/i.test(file) ? require('./pdftext').pdfText(file).text : fs.readFileSync(file, 'utf8');
+  if (raw.replace(/\s/g, '').length < 40) {
+    const e = new Error('Could not read text from this file (it may be a scanned picture). Read it yourself or ask the user to paste the text.');
+    e.code = 'NO_TEXT';
+    throw e;
+  }
+  return { ...profileFromText(raw), chars: raw.length };
+}
+
 /** Update some fields of profile.md (others are kept) and rewrite it with the derived part. */
 function saveProfile(patch = {}) {
   const f = store.file('profile.md');
@@ -394,4 +470,4 @@ function saveProfile(patch = {}) {
   return loadProfile();
 }
 
-module.exports = { FAMILIES, GENERAL, STYLES, STYLE_INFO, GOALS, WORK_MODES, LEVELS, detectFamily, deriveProfile, parseProfile, profileMarkdown, loadProfile, saveProfile, primaryTitle, normWorkMode, normGoal, normLevel, normStyle };
+module.exports = { profileFromText, profileFromFile, FAMILIES, GENERAL, STYLES, STYLE_INFO, GOALS, WORK_MODES, LEVELS, detectFamily, deriveProfile, parseProfile, profileMarkdown, loadProfile, saveProfile, primaryTitle, normWorkMode, normGoal, normLevel, normStyle };

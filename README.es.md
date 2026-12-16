@@ -29,7 +29,7 @@ Enfermeras, vendedores, contadores, docentes, cocineros, técnicos y conductores
 - 📈 **Análisis automático**: `data/INSIGHTS.md` se reescribe solo con tus números reales: mejores y peores posts, temas que funcionan y que no, mejores días y horas, largo del texto, tendencia mensual y qué hacer ahora. El piloto lo sigue y cada semana te cuenta lo que aprendió.
 - 🤖 **Piloto automático opcional.** Escribe y programa la semana por sí solo.
 
-## Empieza en 3 pasos (unos 3 minutos)
+## Pruébalo en 1 minuto sin conectar nada
 
 **1. Instala el plugin** con un solo comando en tu terminal:
 
@@ -39,15 +39,19 @@ claude plugin marketplace add samuelmora01/linkedin-autopilot && claude plugin i
 
 En la extensión de VS Code: escribe `/plugins`, en **Marketplaces** añade `samuelmora01/linkedin-autopilot` e instala **linkedin-autopilot** desde **Plugins**. Necesitas Node.js 18 o superior.
 
-**2. Escribe `/linkedin-autopilot:linkedin`.** La primera vez conecta LinkedIn, aprende tu estilo y activa el piloto automático. Se abre una página que te lleva paso a paso, con un botón para cada pantalla de LinkedIn: creas la app gratis, activas 2 productos, pegas tu token (se comprueba al momento y nunca pasa por el chat) y rellenas tu perfil profesional en un minuto (oficio, ciudad, objetivo, modalidad).
+**2. Escribe `/linkedin-autopilot:start`** y dale tu hoja de vida o tu perfil de LinkedIn en PDF (LinkedIn → tu perfil → Más → Guardar como PDF). Deduce tu profesión, nivel, ciudad y palabras clave de empleo, y solo te pregunta lo que falta (tu objetivo y la modalidad que buscas). ¿Sin PDF? Un formulario de 1 minuto.
 
-**3. Listo.** Desde ahí los posts se escriben, se diseñan y se publican solos. ¿Quieres un post concreto? `/linkedin-autopilot:linkedin antes y después de la cocina que remodelamos` o `… 5 trucos de limpieza que uso cada día`. ¿Buscas empleo? `/linkedin-autopilot:jobs`.
+**3. Pide un post**: `/linkedin-autopilot:linkedin antes y después de la cocina que remodelamos` o `… 5 trucos de limpieza que uso cada día`. Recibes el texto (puntuado para alcance) y su imagen o carrusel en una carpeta, listos para pegar en LinkedIn. Sin app de LinkedIn y sin token.
 
-El acceso de LinkedIn dura 60 días. Para renovarlo vuelves a hacer el paso 2, que lleva un minuto, y el plugin te avisa 7 días antes.
+**Cuando quieras que publique solo**, `/linkedin-autopilot:start` te ofrece el siguiente paso, uno a la vez: conectar LinkedIn (una app gratis y un token, 3 minutos; la página explica la página de empresa que pide LinkedIn: la creas en 1 minuto y tus posts igual salen en tu perfil personal) y luego `/linkedin-autopilot:cloud`, que crea tu repositorio privado, guarda los secretos con la CLI de GitHub, instala el workflow, crea las tareas programadas y termina con un chequeo "todo verde".
+
+Valores por defecto sensatos, nada que configurar: revisión antes de publicar, tu zona horaria detectada, 2 posts por semana, horas aprendidas de tus resultados y tu **voz aprendida sola** de lo que publicas y de cómo editas los borradores (o pega 2-3 posts tuyos, o importa la exportación de LinkedIn: tú eliges). El correo para postulaciones se pide solo la primera vez que una oferta publica una dirección; las claves de imágenes con IA nunca al inicio.
+
+El acceso de LinkedIn dura 60 días: el plugin te avisa 7 días antes y `/linkedin-autopilot:start` (o `linkedin-autopilot renew`) abre una página de un solo paso para pegar un token nuevo, que también actualiza el secreto de GitHub. Si caduca, los posts en cola esperan; ninguno se pierde. `linkedin-autopilot doctor --fix` arregla solo lo que puede.
 
 ## Uso
 
-Dos comandos; usa uno o los dos:
+Empieza con `/linkedin-autopilot:start` (te dice el siguiente paso). Después, dos comandos; usa uno o los dos:
 
 | Comando | Qué hace |
 |---|---|

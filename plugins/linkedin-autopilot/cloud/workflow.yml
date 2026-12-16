@@ -11,6 +11,10 @@ on:
         description: 'Send a test email to yourself (checks SMTP_USER / SMTP_PASSWORD)'
         type: boolean
         default: false
+      check:
+        description: 'All-green check: token, queue (dry run), pictures, LinkedIn Jobs reachable'
+        type: boolean
+        default: false
   push:                      # new posts (pictures right away) or a LinkedIn export dropped in data/inbox
     branches: [main]
     paths: ['data/queue.json', 'data/inbox/**']
@@ -62,6 +66,9 @@ jobs:
       - name: Test email
         if: ${{ inputs.smtp_test }}
         run: node .plugin/plugins/linkedin-autopilot/cli.js smtp-test
+      - name: All-green check
+        if: ${{ inputs.check }}
+        run: node .plugin/plugins/linkedin-autopilot/cli.js check ${{ inputs.smtp_test && '--email' || '' }}
       - name: Send job applications (a few per day, working hours)
         continue-on-error: true
         run: |
