@@ -8,7 +8,7 @@
 
 ## Por qué consigue alcance
 
-- 🎯 **Puntúa cada borrador de 0 a 100.** Revisa el gancho (menos de 140 caracteres, concreto, sin "Hoy quiero compartir…"), la longitud, los enlaces (van al primer comentario), los hashtags (0-3), los cebos de interacción, las frases que suenan a IA y la pregunta final. Claude reescribe hasta llegar al menos a 85.
+- 🎯 **Puntúa cada borrador de 0 a 100.** Revisa el gancho (menos de 140 caracteres, concreto, sin "Hoy quiero compartir…"), la longitud, los enlaces (restan alcance), los hashtags (0-3), los cebos de interacción, las frases que suenan a IA y la pregunta final. Claude reescribe hasta llegar al menos a 85.
 - 🗣️ **Escribe como tú.** Importa tus posts antiguos desde la exportación de datos de LinkedIn y Claude imita tu vocabulario, tu ritmo y tu tono.
 - 🖼️ **Diseñador de carruseles integrado.** Genera PDF de 1080×1350, el formato con más tiempo de lectura. Tiene 5 temas o tus colores, sin Canva.
 - ⏰ **Programación inteligente.** Elige las mejores horas en tu zona horaria, deja al menos 18 h entre posts y aprende de tus números qué días y horas te funcionan. Si el ordenador estuvo apagado, mueve el post atrasado al siguiente buen hueco en vez de publicarlo a las 3 de la mañana.
@@ -49,7 +49,7 @@ También puedes pedirlo con tus palabras, por ejemplo: *"convierte este artícul
 
 `/linkedin-autopilot:cloud` convierte un repositorio **privado** de GitHub en tu piloto automático:
 
-- **GitHub Actions** (gratis) publica la cola cada 20 minutos y, unas 2,5 h después de cada post, publica un **comentario de seguimiento** con un consejo extra para mantenerlo vivo.
+- **GitHub Actions** (gratis) publica la cola cada 20 minutos. Por defecto nunca comenta en tus propios posts (tú respondes a la gente); activa `self_comments` en la configuración si quieres un primer comentario automático y otro de seguimiento ~2,5 h después.
 - Una **tarea semanal de Claude** sigue `WEEKLY_WRITER.md`: lee tus lecciones y resultados, escribe la semana (con carruseles), revisa cada post (puntuación ≥ 85, sin duplicados, datos reales) y lo programa.
 - Tu token solo vive en un **secreto** de GitHub. Si está a punto de caducar, el workflow falla y GitHub te avisa por correo con 7 días de margen.
 - **Infografías de diseñador, gratis y sin configurar nada**: Claude diseña la imagen de cada post en HTML/CSS sobre el kit de diseño incluido (estilo oscuro neón, tipografías Anton, Permanent Marker, Inter y JetBrains Mono) y Chrome la dibuja como PNG vertical de 1080×1620, el formato de los mejores posts de los creadores tech. Cada palabra y comando sale exacto, una revisión automática detecta desbordes, emojis y espacios vacíos, y Claude mira cada imagen y la corrige antes de programarla. Sin cuentas, sin claves, sin costo. Pruébalo: `linkedin-autopilot render-html diseño.html`.

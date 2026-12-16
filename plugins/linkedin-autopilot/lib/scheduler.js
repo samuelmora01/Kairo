@@ -54,9 +54,10 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
     }
     store.updateQueueItem(item.id, { status: 'publishing', attempt_at: new Date().toISOString() });
     try {
-      const r = await li.createPost(withMediaPaths(item));
+      const own = planner.settings().self_comments === true;
+      const r = await li.createPost({ ...withMediaPaths(item), ...(own ? {} : { first_comment: undefined }) });
       store.updateQueueItem(item.id, { status: 'published', post_urn: r.post_urn, url: r.url, published_at: new Date().toISOString() });
-      const followUp = item.follow_up_comment ? { text: item.follow_up_comment, due_at: new Date(Date.now() + (item.follow_up_after_minutes ?? 150) * 60000).toISOString(), status: 'pending' } : undefined;
+      const followUp = own && item.follow_up_comment ? { text: item.follow_up_comment, due_at: new Date(Date.now() + (item.follow_up_after_minutes ?? 150) * 60000).toISOString(), status: 'pending' } : undefined;
       // First comment still not accepted: retry it on the next runs instead of losing it.
       const firstRetry = r.first_comment_error && item.first_comment ? { text: item.first_comment, due_at: new Date().toISOString(), status: 'pending', last_error: r.first_comment_error } : undefined;
       store.recordPublished({ local_id: item.id, post_urn: r.post_urn, url: r.url, text: item.text, format: formatOf(item), tags: item.tags || [], hook: firstLine(item.text), scheduled_for: item.publish_at, ...(followUp ? { follow_up: followUp } : {}), ...(firstRetry ? { first_comment_retry: firstRetry } : {}) });
@@ -81,11 +82,14 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
   // the post alive in the feed while people are still reacting.
   const followUps = [];
   const hist = store.loadHistory();
+  const ownComments = planner.settings().self_comments === true;
+  let changed = false;
   for (const h of hist) {
     // first_comment_retry: a first comment LinkedIn refused right after publishing; follow_up: the later one.
     for (const key of ['first_comment_retry', 'follow_up']) {
       const c = h[key];
       if (!c || c.status !== 'pending' || new Date(c.due_at) > now || !h.post_urn) continue;
+      if (!ownComments) { c.status = 'skipped'; c.reason = 'self_comments is off'; changed = true; continue; }
       try {
         await li.comment(h.post_urn, c.text);
         c.status = 'done';
@@ -100,7 +104,7 @@ async function publishDue({ now = new Date(), max = 1 } = {}) {
       }
     }
   }
-  if (followUps.length) store.writeJson('history.json', hist);
+  if (followUps.length || changed) store.writeJson('history.json', hist);
 
   const st = store.tokenStatus();
   if (st.days_left !== undefined && st.days_left <= 7 && store.loadQueue().some((x) => x.status === 'scheduled')) {

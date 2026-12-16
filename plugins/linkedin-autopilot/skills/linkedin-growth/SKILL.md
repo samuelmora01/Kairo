@@ -14,7 +14,7 @@ Before anything else, call `linkedin_learn` (list): those are lessons from THIS 
 4. **Saves and reposts with commentary.** Frameworks, checklists, templates and numbers get saved.
 
 ## What hurts reach
-- **External links in the post body**: publish without the link and put it in `first_comment`.
+- **External links in the post body**: leave them out unless the link is the point of the post. The author does not comment on their own posts (setting `self_comments`, off by default) except to reply to people: replying fast in the first hour is what keeps the post alive.
 - **Engagement bait**: "comment YES if…", "like if you agree", tag-chains, reaction polls. These get demoted.
 - **Tagging people who will not engage**: tag at most 1-3 people who actually appear in the story.
 - **Too many hashtags**: use 0-3 specific ones. They barely matter for reach.
@@ -41,7 +41,7 @@ Before anything else, call `linkedin_learn` (list): those are lessons from THIS 
 | **Text only** | Stories, opinions, lessons | Cheapest to produce, reliable. |
 | **Single image / photo of you** | Behind the scenes, events, milestones | Real photos beat stock. Always give `alt_texts`. |
 | **Poll** | Occasionally, to start a debate | High impressions, shallow engagement. Max 1 per 2 weeks; explain your take in the text. |
-| **Link post** | Avoid | Put the link in `first_comment`. |
+| **Link post** | Avoid | Only when the link is the point; otherwise make the post self-contained. |
 
 ## Pictures that stop the scroll
 - A post with a strong visual gets far more dwell time than plain text. The best-performing format for tech creators is a **tall single-image infographic** (1080×1620): huge headline, a visual hero, 4-8 short items, a closing question and a "guárdalo" sticker.

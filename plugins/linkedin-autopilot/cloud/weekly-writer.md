@@ -70,11 +70,12 @@ Read, in this order, and obey them:
   (by tag), write the winner and the numbers to `data/experiment.json` (`"status": "done"`) and add a
   `works` lesson with that evidence; from then on use the winner for cheat-sheets.
 - Each post: hook < 140 chars, short lines, plain text (no markdown `**`), ≤3 hashtags, a specific
-  closing question. Add `first_comment` (a resource or extra tip, links go here) and
-  `follow_up_comment` (a genuinely useful "bonus" comment posted ~2.5 h later — not bait).
+  closing question. The post must stand on its own: no `first_comment` and no `follow_up_comment` —
+  the user does not comment on their own posts, only replies to people (unless `cli.js` settings show
+  `"self_comments": true`). No links unless the link is the point of the post.
 - Write all posts to `data/next-week.json` as an array of objects:
-  `{ "text", "publish_at", "images": ["media/…png"] (or "render": { … }), "document_title" (carousels), "alt_texts": ["…"] (images), "first_comment",
-     "follow_up_comment", "tags": ["pillar"] }` — paths relative to `data/`.
+  `{ "text", "publish_at", "images": ["media/…png"] (or "render": { … }), "document_title" (carousels), "alt_texts": ["…"] (images),
+     "tags": ["pillar"] }` — paths relative to `data/`.
 - Queue them: `cli.js schedule data/next-week.json --min-score 85`. If a post is refused (score,
   duplicate, missing file), rewrite it and try again. Then delete `data/next-week.json`.
 

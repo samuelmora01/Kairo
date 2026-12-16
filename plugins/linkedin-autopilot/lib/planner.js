@@ -15,6 +15,9 @@ const DEFAULTS = {
   posts_per_week: 3,
   // MM-DD dates nobody reads LinkedIn on (holidays): never suggested.
   skip_dates: ['12-24', '12-25', '12-31', '01-01'],
+  // Comments by the author on their own post (first_comment, follow_up_comment). Off: the
+  // author only comments to reply to people.
+  self_comments: false,
 };
 
 function settings() {

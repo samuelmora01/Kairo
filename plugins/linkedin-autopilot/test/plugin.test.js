@@ -241,7 +241,7 @@ test('queue: publishes due posts one per run, reschedules very late ones, logs m
 
 test('cloud autopilot: relative media, follow-up comments, schedule CLI, init-cloud', async () => {
   reset();
-  planner.saveSettings({ max_late_hours: 3, min_gap_hours: 1, days: [0, 1, 2, 3, 4, 5, 6] });
+  planner.saveSettings({ max_late_hours: 3, min_gap_hours: 1, days: [0, 1, 2, 3, 4, 5, 6], self_comments: true });
   // a carousel stored inside the data folder, referenced by a relative path (as in a git repo)
   fs.mkdirSync(path.join(home, 'media'), { recursive: true });
   require('../lib/carousel').makeCarousel([{ title: 'Comandos de Git' }, { title: 'git switch', body: 'Cambia de rama' }], { output: path.join(home, 'media', 'git.pdf') });
@@ -725,7 +725,17 @@ test('HTML design: Claude\'s HTML is drawn to a 1080×1620 PNG with the kit, che
 test('first comment: a just-created post that LinkedIn cannot comment on yet is retried, then on the next run', async () => {
   const { publishDue } = require('../lib/scheduler');
   const store = require('../lib/store');
+  const planner = require('../lib/planner');
   const past = () => new Date(Date.now() - 60000).toISOString();
+  // Default: no comments by the author on their own posts.
+  planner.saveSettings({ self_comments: false });
+  calls.length = 0;
+  const n = store.addToQueue({ text: 'Post sin comentarios propios\n\n¿Lo harías así?', publish_at: past(), first_comment: 'No debe salir', follow_up_comment: 'Tampoco', follow_up_after_minutes: 0, allow_duplicate: true });
+  const r0 = await publishDue();
+  assert.ok(r0.results.find((x) => x.id === n.id).ok);
+  assert.ok(!calls.some((c) => c.url.includes('/socialActions/')), 'no own comment posted');
+  assert.ok(!store.loadHistory().find((x) => x.local_id === n.id).follow_up, 'no follow-up planned');
+  planner.saveSettings({ self_comments: true });
   mode.comment404 = 2; // refused twice right after publishing, then accepted
   const a = store.addToQueue({ text: 'Post A con primer comentario que llega tarde\n\n¿Te pasó?', publish_at: past(), first_comment: 'Recurso: la documentación oficial.', allow_duplicate: true });
   const r1 = await publishDue();

@@ -12,7 +12,7 @@
 
 | | |
 |---|---|
-| 🎯 **Scores every draft (0-100)** | It checks the hook (under 140 characters, specific, no "I'm excited to…" opener), length for dwell time, links (they go in the first comment), hashtags (0-3), engagement bait, AI-sounding filler and the closing question. Claude rewrites until the draft scores at least 85. |
+| 🎯 **Scores every draft (0-100)** | It checks the hook (under 140 characters, specific, no "I'm excited to…" opener), length for dwell time, links (they cut reach), hashtags (0-3), engagement bait, AI-sounding filler and the closing question. Claude rewrites until the draft scores at least 85. |
 | 🗣️ **Writes like you** | Import your past posts from LinkedIn's data export and Claude imitates your vocabulary, rhythm and tone. Posts that read like a template lose readers. |
 | 🖼️ **Built-in carousel designer** | Turns slides into a 1080×1350 PDF document post, the format with the most dwell time. Five themes or your brand colours, with no Canva and no dependencies. |
 | ⏰ **Smart scheduling** | Best slots in your timezone, at least 18 h between posts (back-to-back posts steal reach from each other), learns your best days and hours from your own numbers. If your computer was off, a late post is moved to the next good slot instead of going out at 3 a.m. |
@@ -53,7 +53,7 @@ You can also just ask, for example: *"turn this article into a carousel and sche
 
 `/linkedin-autopilot:cloud` (or `linkedin-autopilot init-cloud <folder> --repo you/private-repo`) turns a **private** GitHub repository into your autopilot:
 
-- **GitHub Actions** (free) publishes the queue every 20 minutes and posts each post's **follow-up comment** ~2.5 h later, so the post stays alive while people react. It always runs the latest plugin version.
+- **GitHub Actions** (free) publishes the queue every 20 minutes. By default it never comments on your own posts (you reply to people yourself); turn on `self_comments` in the settings if you want an automatic first comment and a follow-up ~2.5 h later. It always runs the latest plugin version.
 - A **weekly Claude scheduled task** follows `WEEKLY_WRITER.md`: it reads your lessons and results, writes the week (cheat-sheet carousels included), checks every post (score ≥ 85, no duplicates, real facts) and queues it.
 - Your token lives only in a GitHub **secret**. If it is about to expire, the workflow fails and GitHub emails you 7 days ahead.
 - **Designer infographics, free and with zero setup**: Claude designs every post's visual as HTML/CSS on the bundled design kit (neon-dark look, Anton, Permanent Marker, Inter and JetBrains Mono fonts) and headless Chrome draws it as a tall 1080×1620 PNG — the format of most tech creators' best posts. Every word and command is exact, a layout check catches overflow, emoji and empty space, and Claude looks at each picture and fixes it before it is queued. No account, no API key, no cost. Try it: `linkedin-autopilot render-html design.html`.

@@ -74,7 +74,7 @@ function lintPost(text, opts = {}) {
   const minus = (n, msg) => { score -= n; warnings.push(msg); };
   const hashtags = t.match(/(^|\s)#[\p{L}\p{N}_]+/gu) || [];
 
-  if (/https?:\/\/\S+|www\.\S+\.\w+/i.test(t)) minus(18, 'Contains an external link: link posts usually get much less reach. Remove it and use first_comment.');
+  if (/https?:\/\/\S+|www\.\S+\.\w+/i.test(t)) minus(18, 'Contains an external link: link posts usually get much less reach. Remove it unless the link is the point of the post.');
   if (hashtags.length > 3) minus(6, `Uses ${hashtags.length} hashtags: keep it to 0-3 specific ones.`);
   if ([...first].length > 140) minus(12, `Hook is ${[...first].length} characters: on mobile only ~140 show before "…more". Cut it.`);
   else if ([...first].length < 25) minus(4, 'Hook is very short: make it specific (a number, a result, a tension).');

@@ -23,18 +23,18 @@ const postProps = {
   document_title: { type: 'string', description: 'Title shown on the carousel.' },
   video: { type: 'string', description: 'Absolute path of an MP4 (native video).' },
   video_title: { type: 'string' },
-  article_url: { type: 'string', description: 'Link preview card. Usually cuts reach: prefer first_comment for links.' },
+  article_url: { type: 'string', description: 'Link preview card. Usually cuts reach: use only when the link is the point of the post.' },
   article_title: { type: 'string' },
   article_description: { type: 'string' },
   article_thumbnail: { type: 'string', description: 'Absolute path of a JPG/PNG thumbnail for the link card (LinkedIn does not scrape it).' },
   poll_question: { type: 'string', description: 'Poll question (max 140 chars).' },
   poll_options: { type: 'array', items: { type: 'string' }, description: '2-4 options, max 30 chars each.' },
   poll_duration: { type: 'string', enum: ['ONE_DAY', 'THREE_DAYS', 'SEVEN_DAYS', 'FOURTEEN_DAYS'] },
-  first_comment: { type: 'string', description: 'Comment posted right after publishing: put links or resources here.' },
+  first_comment: { type: 'string', description: 'Only when the setting self_comments is on (off by default: the author does not comment on their own posts): comment posted right after publishing.' },
   visibility: { type: 'string', enum: ['PUBLIC', 'CONNECTIONS'], description: 'Default PUBLIC.' },
   tags: { type: 'array', items: { type: 'string' }, description: 'Your labels (content pillar) for the performance report.' },
   allow_duplicate: { type: 'boolean', description: 'Skip the near-duplicate check.' },
-  follow_up_comment: { type: 'string', description: 'A second comment posted automatically ~2.5 h later by the scheduler (an extra tip, the "part 2", a question back to readers). Keeps the post alive while people still react. Never a link-dump or "like if…" bait.' },
+  follow_up_comment: { type: 'string', description: 'Only when self_comments is on. A second comment posted automatically ~2.5 h later by the scheduler (an extra tip, the "part 2", a question back to readers). Keeps the post alive while people still react. Never a link-dump or "like if…" bait.' },
   follow_up_after_minutes: { type: 'number', description: 'Delay for follow_up_comment, default 150.' },
   render: { type: 'object', description: 'Instead of ready media (queue only): { kind: "html", file: "designs/<name>.html", output: "media/<name>" } (the default: an HTML design drawn by Chrome before the post is due), or { kind: "poster"|"infographic"|"carousel", spec: {...same fields as the make_* tool, with image_prompt} (or slides for a carousel), output: "media/<name>" }. The picture is generated before the post is due (render-pending), and the post is never published without it.' },
 };
@@ -119,8 +119,9 @@ const tools = [
     inputSchema: obj({ ...postProps, dry_run: { type: 'boolean', description: 'Build the request without sending it.' } }, ['text']),
     handler: async (args) => {
       guard(args);
-      const r = await li.createPost(args);
-      const follow_up = args.follow_up_comment ? { text: args.follow_up_comment, due_at: new Date(Date.now() + (args.follow_up_after_minutes ?? 150) * 60000).toISOString(), status: 'pending' } : undefined;
+      const own = planner.settings().self_comments === true;
+      const r = await li.createPost({ ...args, ...(own ? {} : { first_comment: undefined }) });
+      const follow_up = own && args.follow_up_comment ? { text: args.follow_up_comment, due_at: new Date(Date.now() + (args.follow_up_after_minutes ?? 150) * 60000).toISOString(), status: 'pending' } : undefined;
       if (!args.dry_run && r.post_urn) store.recordPublished({ post_urn: r.post_urn, url: r.url, text: args.text, format: formatOf(args), tags: args.tags || [], hook: firstLine(args.text), ...(follow_up ? { follow_up } : {}) });
       return r;
     },
@@ -133,8 +134,8 @@ const tools = [
   },
   {
     name: 'linkedin_settings',
-    description: 'Read or change scheduling settings: timezone (IANA, e.g. Europe/Madrid), slots (["08:00","12:15"]), days (0=Sun…6=Sat, best first), min_gap_hours, max_late_hours, duplicate_threshold.',
-    inputSchema: obj({ timezone: { type: 'string' }, slots: { type: 'array', items: { type: 'string' } }, days: { type: 'array', items: { type: 'number' } }, min_gap_hours: { type: 'number' }, max_late_hours: { type: 'number' }, duplicate_threshold: { type: 'number' } }),
+    description: 'Read or change scheduling settings: timezone (IANA, e.g. Europe/Madrid), slots (["08:00","12:15"]), days (0=Sun…6=Sat, best first), min_gap_hours, max_late_hours, duplicate_threshold, self_comments (true = the plugin may post first/follow-up comments on the user\'s own posts; default false: no own comments, only replies the user writes).',
+    inputSchema: obj({ timezone: { type: 'string' }, slots: { type: 'array', items: { type: 'string' } }, days: { type: 'array', items: { type: 'number' } }, min_gap_hours: { type: 'number' }, max_late_hours: { type: 'number' }, duplicate_threshold: { type: 'number' }, self_comments: { type: 'boolean' } }),
     handler: async (patch) => (Object.keys(patch).length ? planner.saveSettings(patch) : planner.settings()),
   },
   {
