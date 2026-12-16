@@ -24,7 +24,9 @@ jobs:
     env:
       LINKEDIN_ACCESS_TOKEN: ${{ secrets.LINKEDIN_ACCESS_TOKEN }}
       LINKEDIN_TOKEN_EXPIRES_AT: ${{ vars.LINKEDIN_TOKEN_EXPIRES_AT }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}             # AI pictures (optional)
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}   # free AI pictures (Workers AI)
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}             # paid AI designs (optional)
       GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL }}
       LINKEDIN_AUTOPILOT_HOME: ${{ github.workspace }}/data
       PLUGIN_REPO: ${{ vars.LINKEDIN_AUTOPILOT_PLUGIN_REPO || 'samuelmora01/linkedin-autopilot' }}

@@ -69,7 +69,7 @@ function steps(dataRepo) {
     `Commit and push this folder to the PRIVATE repository ${dataRepo}.`,
     'GitHub → the repository → Settings → Secrets and variables → Actions → New repository secret: LINKEDIN_ACCESS_TOKEN = your token.',
     'Same page, Variables tab: LINKEDIN_TOKEN_EXPIRES_AT = the expiry date (e.g. 2027-02-13) so the workflow warns you 7 days before.',
-    'For AI pictures: Google AI Studio (aistudio.google.com) → Get API key, enable billing (image models are paid, about US$0.04 per image), and add it as the secret GEMINI_API_KEY. Without it, posts go out with the plain designs.',
+    'Free AI pictures: create a free Cloudflare account (dash.cloudflare.com/sign-up), then My Profile → API Tokens → Create Token → template "Workers AI". Add the secrets CLOUDFLARE_ACCOUNT_ID (on your dashboard) and CLOUDFLARE_API_TOKEN. Optional, paid: GEMINI_API_KEY for full AI-drawn infographics.',
     'Actions tab → "LinkedIn autopilot" → Run workflow once to check it is green.',
     'Create a weekly scheduled Claude task (claude.ai/code → Scheduled, or /schedule) whose prompt is: "Follow WEEKLY_WRITER.md in ' + dataRepo + '".',
   ];

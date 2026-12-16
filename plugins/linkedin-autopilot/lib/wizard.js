@@ -46,11 +46,10 @@ function saveProfile(p) {
 - approval: ${p.approval === 'autopilot' ? 'autopilot' : 'review'}
 `;
   require('fs').writeFileSync(store.file('profile.md'), md);
-  if (p.gemini_key && String(p.gemini_key).trim()) {
-    const c = readCredsFile();
-    c.gemini_api_key = String(p.gemini_key).trim();
-    store.saveCredentials(c);
-  }
+  const extra = {};
+  if (p.gemini_key && String(p.gemini_key).trim()) extra.gemini_api_key = String(p.gemini_key).trim();
+  if (p.cf_account && p.cf_token && String(p.cf_token).trim()) { extra.cloudflare_account_id = String(p.cf_account).trim(); extra.cloudflare_api_token = String(p.cf_token).trim(); }
+  if (Object.keys(extra).length) store.saveCredentials({ ...readCredsFile(), ...extra });
   let scheduler = null;
   if (p.auto_publish) {
     try { scheduler = require('./system').installScheduler(); } catch (e) { scheduler = { error: e.message }; }
@@ -99,8 +98,9 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--mut)}.hide{display:non
 <div class="row"><div><label data-t="approval"></label><select id="approval"><option value="review" data-t="review"></option><option value="autopilot" data-t="auto"></option></select></div>
 <div><label data-t="tz"></label><input id="timezone"></div></div>
 <label><input type="checkbox" id="auto_publish" checked style="width:auto"> <span data-t="autopub"></span></label>
-<details><summary data-t="gem"></summary><p data-t="gemp"></p><a class="btn sec" target="_blank" href="https://aistudio.google.com/apikey">Google AI Studio</a>
-<input id="gemini_key" type="password" autocomplete="off" placeholder="AIza…"></details>
+<details><summary data-t="gem"></summary><p data-t="gemp"></p>
+<a class="btn sec" target="_blank" href="https://dash.cloudflare.com/sign-up" data-t="cf1"></a><a class="btn sec" target="_blank" href="https://dash.cloudflare.com/profile/api-tokens" data-t="cf2"></a>
+<label>Account ID</label><input id="cf_account" autocomplete="off"><label>API token (Workers AI)</label><input id="cf_token" type="password" autocomplete="off"></details>
 <button id="save" class="big" data-t="save"></button><div class="msg" id="savemsg"></div></section>
 
 <section class="step hide" id="fin"><h2><span class="n">✓</span><span data-t="fin"></span></h2><p data-t="finp"></p>
@@ -113,7 +113,7 @@ s2:'Activa 2 productos',s2p:'En tu app, pestaña Products, pulsa "Request access
 s3:'Genera tu token y pégalo aquí',s3p:'Elige tu app, marca estos 4 permisos, pulsa "Request access token", acepta y copia el token:',s3b:'Abrir el generador de tokens',s3l:'Token de acceso',s3c:'Conectar',
 s4:'Tu perfil (30 segundos)',role:'¿A qué te dedicas?',roleph:'Ej: desarrollador full stack, 3 años con React y Node',topics:'¿De qué vas a hablar? (2-4 temas)',topicsph:'Ej: herramientas de IA, Git, buenas prácticas, carrera tech',audience:'¿Quién quieres que te lea?',audienceph:'Ej: desarrolladores junior y estudiantes',
 lang:'Idioma de los posts',perweek:'Posts por semana',approval:'Antes de publicar',review:'Enséñamelos y yo apruebo',auto:'Publica solo (piloto automático)',tz:'Zona horaria',autopub:'Publicar los posts programados automáticamente (el ordenador debe estar encendido)',
-gem:'Imágenes con IA (opcional)',gemp:'Con una clave de Gemini el plugin genera infografías llamativas para tus posts (unos centavos por imagen, requiere activar la facturación).',save:'Guardar y terminar',
+gem:'Imágenes con IA gratis (opcional)',gemp:'Crea una cuenta gratis de Cloudflare y un token con la plantilla "Workers AI": el plugin genera la ilustración de cada post gratis (cupo diario). El Account ID sale en tu panel de Cloudflare.',cf1:'1. Crear cuenta gratis',cf2:'2. Crear token (plantilla Workers AI)',save:'Guardar y terminar',
 fin:'¡Listo!',finp:'Vuelve a Claude y prueba:',ex1:'una idea → post listo para publicar',ex2:'la semana entera, programada',
 conn:'Conectado como ',saving:'Guardando…',saved:'Guardado',needtok:'Primero conecta tu token (paso 3).',checking:'Comprobando…'},
 en:{title:'Connect LinkedIn in 3 minutes',sub:'Follow the steps in order. Your token is saved only on this computer.',
@@ -122,7 +122,7 @@ s2:'Add 2 products',s2p:'In your app, Products tab, click "Request access" on th
 s3:'Generate your token and paste it here',s3p:'Pick your app, tick these 4 scopes, click "Request access token", approve and copy the token:',s3b:'Open the token generator',s3l:'Access token',s3c:'Connect',
 s4:'Your profile (30 seconds)',role:'What do you do?',roleph:'e.g. full stack developer, 3 years with React and Node',topics:'What will you post about? (2-4 topics)',topicsph:'e.g. AI tools, Git, best practices, tech careers',audience:'Who should read you?',audienceph:'e.g. junior developers and students',
 lang:'Post language',perweek:'Posts per week',approval:'Before publishing',review:'Show me, I approve',auto:'Publish on its own (autopilot)',tz:'Timezone',autopub:'Publish scheduled posts automatically (computer must be on)',
-gem:'AI pictures (optional)',gemp:'With a Gemini key the plugin generates eye-catching infographics for your posts (a few cents per image, billing required).',save:'Save and finish',
+gem:'Free AI pictures (optional)',gemp:'Create a free Cloudflare account and a token with the "Workers AI" template: the plugin draws each post\'s illustration for free (daily allowance). The Account ID is on your Cloudflare dashboard.',cf1:'1. Create a free account',cf2:'2. Create a token (Workers AI template)',save:'Save and finish',
 fin:'Done!',finp:'Go back to Claude and try:',ex1:'an idea → a post ready to publish',ex2:'the whole week, scheduled',
 conn:'Connected as ',saving:'Saving…',saved:'Saved',needtok:'Connect your token first (step 3).',checking:'Checking…'}};
 const L=(navigator.language||'es').startsWith('es')?'es':'en';const t=T[L];
@@ -134,7 +134,7 @@ document.getElementById('connect').onclick=async()=>{const m=document.getElement
 try{const r=await api('/api/token',{token:document.getElementById('token').value});m.className='msg ok';m.textContent='✔ '+t.conn+r.name;connected=true;document.getElementById('token').value='';
 ['s1','s2','s3'].forEach(i=>document.getElementById(i).classList.add('done'));document.getElementById('s4').scrollIntoView({behavior:'smooth'})}catch(e){m.className='msg bad';m.textContent='✖ '+e.message}};
 document.getElementById('save').onclick=async()=>{const m=document.getElementById('savemsg');if(!connected){m.className='msg bad';m.textContent=t.needtok;return}m.className='msg';m.textContent=t.saving;
-const v=id=>document.getElementById(id).value;try{await api('/api/profile',{role:v('role'),topics:v('topics'),audience:v('audience'),language:v('language'),per_week:v('per_week'),approval:v('approval'),timezone:v('timezone'),auto_publish:document.getElementById('auto_publish').checked,gemini_key:v('gemini_key')});
+const v=id=>document.getElementById(id).value;try{await api('/api/profile',{role:v('role'),topics:v('topics'),audience:v('audience'),language:v('language'),per_week:v('per_week'),approval:v('approval'),timezone:v('timezone'),auto_publish:document.getElementById('auto_publish').checked,cf_account:v('cf_account'),cf_token:v('cf_token')});
 m.className='msg ok';m.textContent='✔ '+t.saved;document.getElementById('s4').classList.add('done');const f=document.getElementById('fin');f.classList.remove('hide');f.scrollIntoView({behavior:'smooth'})}catch(e){m.className='msg bad';m.textContent='✖ '+e.message}};
 </script></body></html>`;
 }

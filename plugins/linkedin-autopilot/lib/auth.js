@@ -37,7 +37,7 @@ async function exchangeCode({ code, clientId, clientSecret, redirectUri }) {
 function saveToken(tok, clientId) {
   const keep = store.readJson('credentials.json', null) || {};
   const creds = {
-    ...(keep.gemini_api_key ? { gemini_api_key: keep.gemini_api_key } : {}),
+    ...Object.fromEntries(['gemini_api_key', 'cloudflare_account_id', 'cloudflare_api_token'].filter((k) => keep[k]).map((k) => [k, keep[k]])),
     ...(clientId ? { client_id: clientId } : {}),
     access_token: tok.access_token,
     expires_at: new Date(Date.now() + (Number(tok.expires_in) || 5184000) * 1000).toISOString(),

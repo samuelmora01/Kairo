@@ -656,3 +656,41 @@ test('placeholder secrets: nothing is published or rendered without art, posts k
     assert.ok(rr.results.find((x) => x.id === art.id).waiting_for_key, 'fake Gemini key = wait, not plain design');
   } finally { process.env.LINKEDIN_ACCESS_TOKEN = real; delete process.env.GEMINI_API_KEY; }
 });
+
+test('free pictures: Cloudflare Workers AI is used when Gemini is missing or rejected', async () => {
+  reset();
+  const seen = [];
+  const cf = http.createServer((req, res) => {
+    let b = ''; req.on('data', (d) => { b += d; }); req.on('end', () => {
+      seen.push({ url: req.url, auth: req.headers.authorization, body: JSON.parse(b) });
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ success: true, result: { image: tinyPng().toString('base64') } }));
+    });
+  });
+  const gem = http.createServer((req, res) => { req.resume(); req.on('end', () => { res.writeHead(400, { 'content-type': 'application/json' }); res.end(JSON.stringify({ error: { message: 'API key not valid. Please pass a valid API key.' } })); }); });
+  await new Promise((r) => cf.listen(0, '127.0.0.1', r));
+  await new Promise((r) => gem.listen(0, '127.0.0.1', r));
+  process.env.CLOUDFLARE_API_BASE = `http://127.0.0.1:${cf.address().port}`;
+  process.env.GEMINI_API_BASE = `http://127.0.0.1:${gem.address().port}`;
+  process.env.CLOUDFLARE_ACCOUNT_ID = 'acc0123456789abcdef0123456789ab';
+  process.env.CLOUDFLARE_API_TOKEN = 'cftok0123456789abcdef0123456789';
+  const ig = require('../lib/imagegen');
+  try {
+    const r = await ig.generateImage({ prompt: 'a glowing git tree', output: path.join(home, 'media', 'cf-art.png') });
+    assert.strictEqual(r.provider, 'cloudflare');
+    assert.match(seen[0].url, /\/client\/v4\/accounts\/acc0123456789abcdef0123456789ab\/ai\/run\/@cf\/black-forest-labs\/flux-1-schnell$/);
+    assert.strictEqual(seen[0].auth, 'Bearer cftok0123456789abcdef0123456789');
+    assert.match(seen[0].body.prompt, /no text/i);
+
+    // A rejected Gemini key falls through to the free service; an AI design becomes the exact-text design with free art.
+    process.env.GEMINI_API_KEY = 'AIza-invalid-0123456789abcdefghijklmnop';
+    const q = store.addToQueue({ text: 'Post con diseño', publish_at: new Date(Date.now() + 3 * 86400000).toISOString(), render: { kind: 'ai', spec: { title: 'Errores de Git', items: [{ title: 'Uno', body: 'git reflog' }, { title: 'Dos', body: 'git revert' }], scene: 'a git tree of light' }, output: 'media/cf-design' } });
+    const rr = await ig.renderPending();
+    const res = rr.results.find((x) => x.id === q.id);
+    assert.ok(res.ok, JSON.stringify(rr));
+    assert.ok(res.art.length === 1, 'free art generated for the fallback design');
+  } finally {
+    for (const k of ['CLOUDFLARE_API_BASE', 'GEMINI_API_BASE', 'CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN', 'GEMINI_API_KEY']) delete process.env[k];
+    cf.close(); gem.close();
+  }
+});
