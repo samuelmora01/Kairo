@@ -32,38 +32,39 @@ Read, in this order, and obey them:
   show working; at most one experimental topic per week, labelled with tag `experimento`.
 - Times: `cli.js slots <n>` (timezone-aware, keeps the minimum gap). Leave ≥3 days after any post that
   is still getting traction.
-- Format: whatever the lessons say wins. Every post gets an eye-catching visual with **AI-generated art**
-  (Gemini, rendered by GitHub Actions with the `GEMINI_API_KEY` secret right after you push). You do NOT
-  make the files: give each post a `render` object and the cloud draws it. The exact words (titles,
-  commands) are drawn by the plugin on top of the picture, so they are never misspelled — except in `ai`
-  designs, which are proofread and corrected automatically. Pick the kind:
-  - `ai` (DEFAULT for every post unless the lessons say otherwise — a tall single-image infographic is the
-    format most creators' best posts use; cheat-sheets, steps, comparisons, tips): the whole infographic is
-    drawn by the image model, rich and polished like the examples in `data/brand/style-*` — those are only
-    examples of the quality level, never a template: every post is an original composition.
-    `{ "kind": "ai", "spec": { "layout": "steps|grid|versus|poster", "title", "highlight": "key word(s)",
-    "subtitle", "items": [{ "title", "body" }] (3-8, short), "left"/"right": { "title", "body" } (versus),
-    "callout": "short hand-lettered phrase", "benefits": ["…"] (0-4), "cta": "closing question",
-    "footer": "Guárdalo", "scene": "the illustration idea", "palette": "…", "mascot": false,
-    "image_prompt": "art for the fallback design" }, "output": … }`. Keep every text short (≤ 8 words per
-    title, ≤ 10 per line): the shorter, the fewer typos. Vary layout, palette and scene week to week;
-    use the mascot (`"mascot": true`, the one in `data/brand/mascot.*`) only now and then, when it adds something.
-  - `poster` (opinion, story, comparison, career, announcement): `{ "kind": "poster", "spec": { "image_prompt",
-    "kicker": "GIT", "title": "≤ 9 words, the hook", "subtitle", "footer": "Guárdalo" }, "output": "media/<yyyy-mm-dd>-<slug>" }`
-  - `infographic` (cheat-sheet of commands/tools on one image): `{ "kind": "infographic", "spec": { "image_prompt",
-    "title", "subtitle", "items": [{ "title", "body" }] (4-8), "footer": "Guárdalo" }, "output": … }`
-  - `carousel` (step by step, frameworks; 6-9 slides: cover with the hook, one idea per slide, last slide with
-    the question and "guárdalo"): `{ "kind": "carousel", "slides": [{ "title", "body", "image_prompt" (on the
-    cover; optional on the last slide) }, …], "output": … }` and set the post's `document_title`.
-  Add to every spec the look from profile.md (default `"theme": "dark"`, `"author_name"`; `"swipe_label": "Desliza »"` on carousels).
-- Writing `image_prompt` (English works best): one concrete scene with a single focal point that makes people
-  stop scrolling — subject, setting, lighting, 2-3 colours that match the theme (default: deep navy/purple
-  with cyan and orange glow). Metaphors beat literal screenshots (a git branch as a glowing tree, a robot
-  pair-programming, a developer at night with neon reflections). Never ask for text, logos, real people
-  or brand marks (the plugin already adds "no text"). Vary the scenes week to week.
+- Format: whatever the lessons say wins. Every post gets an eye-catching visual that **you design as HTML**
+  and the plugin draws with Chrome (free, no key, every word exact). Default: a tall single-image
+  infographic, 1080×1620 — the format most creators' best posts use (cheat-sheets, steps, comparisons, tips).
+  1. Read the design kit: `/tmp/plugin/plugins/linkedin-autopilot/assets/design/base.css` (fonts: Anton for
+     headlines, Marker for hand notes, Inter for text, Mono for code; classes `.bg .grid .wrap .note .note2`,
+     `h1 > .a` (small line) `.b` (huge gradient word) `.c` (hand-lettered ribbon), `.sub .hero .cards .card
+     .wide .ic .num .t .d .cmd .vs .side .tag .callout .bottom .q .sticker .author`). Look at the user's
+     past designs in `data/designs/` and the examples in `data/brand/style-*` for the level of quality —
+     examples, never templates.
+  2. Write `data/designs/<yyyy-mm-dd>-<slug>.html`: a `<body>` fragment that uses the kit, plus your own
+     `<style>` for this post. Make it an ORIGINAL composition every week: change the hero (an inline SVG
+     diagram, a terminal window, a chart, a before/after, a flow, big numbers…), the layout (grid, list,
+     steps, versus, timeline) and the accent colours (override `--hl1/--hl2/--hl3`, `--glow*`). Must have:
+     a strong 2-3 line headline, a short subtitle, 4-8 items with real commands/facts, a hand-written
+     note or two, a callout, the closing question and a "guárdalo"-style sticker, and the author line
+     (`.author`, name and role from profile.md). Icons are inline SVG (24×24 stroke paths): never emoji.
+     Big, readable text (≥ 20 px) and fill the canvas.
+  3. Render it and LOOK at it: `cli.js render-html data/designs/<name>.html --out data/media/<name>.png`.
+     Fix every warning it prints (overflow, emoji, empty space), then open the PNG and check it like a
+     designer: nothing overlapping or cut, spacing even, the headline readable at thumbnail size. Repeat
+     until it is clean.
+  4. In the post: `"images": ["media/<name>.png"]`, `"alt_texts": ["Infografía: …all its text…"]`,
+     tag `formato-imagen`.
+  If you cannot render here (no Chrome), give the post `"render": { "kind": "html", "file":
+  "designs/<name>.html", "output": "media/<name>" }` instead and the cloud draws it (GitHub's runners
+  have Chrome) — but always try to render and look first.
+  For a step-by-step framework you may make a `carousel` instead (6-9 slides): `{ "kind": "carousel",
+  "slides": [{ "title", "body" }, …], "output": … }` as `render` and set `document_title`.
+  Optional, only if the user set an image-AI key (`GEMINI_API_KEY` or `CLOUDFLARE_*` secrets): kinds `ai`,
+  `poster` and `infographic` with `image_prompt` (see the plugin's linkedin-growth skill). Never required.
 - Check facts: real commands, real tool names, no invented numbers.
 - Format experiment (while `data/experiment.json` exists and says `"status": "running"`): each week
-  publish one cheat-sheet as a `carousel` (tag `formato-carrusel`) and one as a single image — `ai` design — (tag
+  publish one cheat-sheet as a `carousel` (tag `formato-carrusel`) and one as a single image — HTML design — (tag
   `formato-imagen`), on comparable topics and on the same weekday/time across weeks. When both tags
   have at least `min_posts_each` posts older than 7 days, compare median impressions in `cli.js report`
   (by tag), write the winner and the numbers to `data/experiment.json` (`"status": "done"`) and add a
@@ -72,14 +73,14 @@ Read, in this order, and obey them:
   closing question. Add `first_comment` (a resource or extra tip, links go here) and
   `follow_up_comment` (a genuinely useful "bonus" comment posted ~2.5 h later — not bait).
 - Write all posts to `data/next-week.json` as an array of objects:
-  `{ "text", "publish_at", "render": { … }, "document_title" (carousels), "alt_texts": ["…"] (images), "first_comment",
+  `{ "text", "publish_at", "images": ["media/…png"] (or "render": { … }), "document_title" (carousels), "alt_texts": ["…"] (images), "first_comment",
      "follow_up_comment", "tags": ["pillar"] }` — paths relative to `data/`.
 - Queue them: `cli.js schedule data/next-week.json --min-score 85`. If a post is refused (score,
   duplicate, missing file), rewrite it and try again. Then delete `data/next-week.json`.
 
 ## 4. Save and report
 - Commit inside the data repo as the repository owner (`git -c user.name=<owner>
-  -c user.email=<owner>@users.noreply.github.com commit`), message `autopilot: plan week of <date>`,
+  -c user.email=<owner>@users.noreply.github.com commit`), message `autopilot: plan week of <date>` (include `data/designs/` and `data/media/`),
   and push (pull --rebase first). No co-author lines.
 - If profile.md says `review` or `veto`, write the plan to `data/PLAN.md` (each post, its time and
   first lines) so the user can edit or delete entries in `data/queue.json` before they go out.

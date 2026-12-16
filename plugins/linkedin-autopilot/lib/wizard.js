@@ -98,9 +98,6 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--mut)}.hide{display:non
 <div class="row"><div><label data-t="approval"></label><select id="approval"><option value="review" data-t="review"></option><option value="autopilot" data-t="auto"></option></select></div>
 <div><label data-t="tz"></label><input id="timezone"></div></div>
 <label><input type="checkbox" id="auto_publish" checked style="width:auto"> <span data-t="autopub"></span></label>
-<details><summary data-t="gem"></summary><p data-t="gemp"></p>
-<a class="btn sec" target="_blank" href="https://dash.cloudflare.com/sign-up" data-t="cf1"></a><a class="btn sec" target="_blank" href="https://dash.cloudflare.com/profile/api-tokens" data-t="cf2"></a>
-<label>Account ID</label><input id="cf_account" autocomplete="off"><label>API token (Workers AI)</label><input id="cf_token" type="password" autocomplete="off"></details>
 <button id="save" class="big" data-t="save"></button><div class="msg" id="savemsg"></div></section>
 
 <section class="step hide" id="fin"><h2><span class="n">✓</span><span data-t="fin"></span></h2><p data-t="finp"></p>
@@ -134,7 +131,7 @@ document.getElementById('connect').onclick=async()=>{const m=document.getElement
 try{const r=await api('/api/token',{token:document.getElementById('token').value});m.className='msg ok';m.textContent='✔ '+t.conn+r.name;connected=true;document.getElementById('token').value='';
 ['s1','s2','s3'].forEach(i=>document.getElementById(i).classList.add('done'));document.getElementById('s4').scrollIntoView({behavior:'smooth'})}catch(e){m.className='msg bad';m.textContent='✖ '+e.message}};
 document.getElementById('save').onclick=async()=>{const m=document.getElementById('savemsg');if(!connected){m.className='msg bad';m.textContent=t.needtok;return}m.className='msg';m.textContent=t.saving;
-const v=id=>document.getElementById(id).value;try{await api('/api/profile',{role:v('role'),topics:v('topics'),audience:v('audience'),language:v('language'),per_week:v('per_week'),approval:v('approval'),timezone:v('timezone'),auto_publish:document.getElementById('auto_publish').checked,cf_account:v('cf_account'),cf_token:v('cf_token')});
+const v=id=>document.getElementById(id).value;try{await api('/api/profile',{role:v('role'),topics:v('topics'),audience:v('audience'),language:v('language'),per_week:v('per_week'),approval:v('approval'),timezone:v('timezone'),auto_publish:document.getElementById('auto_publish').checked});
 m.className='msg ok';m.textContent='✔ '+t.saved;document.getElementById('s4').classList.add('done');const f=document.getElementById('fin');f.classList.remove('hide');f.scrollIntoView({behavior:'smooth'})}catch(e){m.className='msg bad';m.textContent='✖ '+e.message}};
 </script></body></html>`;
 }

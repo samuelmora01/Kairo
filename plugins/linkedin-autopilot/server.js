@@ -36,7 +36,7 @@ const postProps = {
   allow_duplicate: { type: 'boolean', description: 'Skip the near-duplicate check.' },
   follow_up_comment: { type: 'string', description: 'A second comment posted automatically ~2.5 h later by the scheduler (an extra tip, the "part 2", a question back to readers). Keeps the post alive while people still react. Never a link-dump or "like if…" bait.' },
   follow_up_after_minutes: { type: 'number', description: 'Delay for follow_up_comment, default 150.' },
-  render: { type: 'object', description: 'Instead of ready media (queue only): { kind: "poster"|"infographic"|"carousel", spec: {...same fields as the make_* tool, with image_prompt} (or slides for a carousel), output: "media/<name>" }. The picture is generated before the post is due (render-pending), and the post is never published without it.' },
+  render: { type: 'object', description: 'Instead of ready media (queue only): { kind: "html", file: "designs/<name>.html", output: "media/<name>" } (the default: an HTML design drawn by Chrome before the post is due), or { kind: "poster"|"infographic"|"carousel", spec: {...same fields as the make_* tool, with image_prompt} (or slides for a carousel), output: "media/<name>" }. The picture is generated before the post is due (render-pending), and the post is never published without it.' },
 };
 
 function guard(args, excludeId) {
@@ -228,6 +228,16 @@ const tools = [
       if (action === 'remove') { store.removeLesson(id); return { removed: id }; }
       const lessons = store.loadLessons();
       return { count: lessons.length, lessons, hint: lessons.length ? undefined : 'No lessons yet: run /linkedin-autopilot:train with past posts and their results.' };
+    },
+  },
+  {
+    name: 'linkedin_render_design',
+    description: 'THE default visual for a post, free and with no key: you design a tall 1080×1620 infographic as HTML/CSS and headless Chrome draws it to a PNG with every word exact. Pass `html` (a <body> fragment that uses the design kit, or a whole document) or `file`. The kit (call with kit: true to read it) bundles Anton (headlines), Permanent Marker (hand notes), Inter (text) and JetBrains Mono (code), a dark neon background and classes: .bg .grid .wrap .note .note2 h1>.a/.b/.c .sub .hero .cards(.one) .card(.wide) .ic .num .t .d .cmd .vs .side .tag .callout .bottom .q .sticker .author. Rules: original composition every time (vary hero, layout, colours), inline SVG icons (no emoji), big readable text, fill the canvas. Then LOOK at the PNG (Read it) and fix every warning or anything ugly before posting it with images: [image].',
+    inputSchema: obj({ html: { type: 'string', description: 'Body fragment (gets the kit) or a full HTML document' }, file: { type: 'string', description: 'Or an absolute path to an .html file' }, output: { type: 'string', description: 'Absolute path of the PNG' }, scale: { type: 'number', description: '1 (1080×1620, default) or 2 for a sharper 2160×3240' }, kit: { type: 'boolean', description: 'Only return the design kit CSS, to see the classes' } }),
+    handler: async (a) => {
+      const h = require('./lib/htmldesign');
+      if (a.kit) return { css: require('fs').readFileSync(h.KIT_CSS, 'utf8'), browser: h.findChrome() };
+      return h.renderHtml({ html: a.html, file: a.file, output: a.output || require('path').join(store.dataDir(), 'images', `design-${Date.now()}.png`), scale: a.scale || 1 });
     },
   },
   {

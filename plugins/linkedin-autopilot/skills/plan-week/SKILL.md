@@ -13,7 +13,7 @@ Arguments: $ARGUMENTS (number of posts, default from profile.md or 4; `autopilot
 3. Load `linkedin-growth`. Run `linkedin_performance_report` and `linkedin_history` (limit 15): reuse what wins; never repeat a recent topic or hook.
 4. `linkedin_suggest_slots` with count = number of posts.
 5. Plan the mix across pillars: 1 story/lesson · 1 framework as **carousel** · 1 opinion/contrarian · 1 proof (result, case, behind the scenes). More posts → more stories and carousels.
-6. Write every post completely; render carousels with `linkedin_make_carousel`, cheat-sheets with `linkedin_make_infographic` and opinion/story posts with `linkedin_make_poster` (with an `image_prompt` for AI art when `GEMINI_API_KEY` is set). `linkedin_check_post` each until score ≥ 85.
+6. Write every post completely and give each one its visual: by default a tall infographic you design as HTML and draw with `linkedin_render_design` (save the HTML in `<data>/designs/`, look at every PNG and fix it before scheduling; original composition each time); carousels with `linkedin_make_carousel` for step-by-step frameworks. `linkedin_check_post` each until score ≥ 85.
 7. Review mode (default): show a compact calendar (local day/time · format · hook · score) and then the full texts; apply edits; queue only what is approved. Autopilot: queue directly, then show the calendar.
    Queue with `linkedin_schedule_post` (`tags` = pillar, links in `first_comment`).
 8. Close with: what to do in the first hour after each post, and "send me the numbers of last week's posts" for `linkedin_log_metrics` (or run `/linkedin-autopilot:report`).

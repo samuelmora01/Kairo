@@ -44,9 +44,12 @@ Before anything else, call `linkedin_learn` (list): those are lessons from THIS 
 | **Link post** | Avoid | Put the link in `first_comment`. |
 
 ## Pictures that stop the scroll
-- A post with a strong visual gets far more dwell time than plain text. Use AI art (`linkedin_generate_image`, or `image_prompt` in `linkedin_make_poster` / `linkedin_make_infographic` / carousel cover slides) and let the plugin draw the words on top: image models still misspell text and commands.
-- A good prompt: one subject, one focal point, a clear metaphor for the topic, cinematic light, 2-3 colours from your theme, a calm dark area where the headline goes. No text, logos or real people.
-- Keep a recognisable look (same theme and colours every week) so people know it is you before reading.
+- A post with a strong visual gets far more dwell time than plain text. The best-performing format for tech creators is a **tall single-image infographic** (1080×1620): huge headline, a visual hero, 4-8 short items, a closing question and a "guárdalo" sticker.
+- Make it with `linkedin_render_design`: you write the infographic as HTML/CSS on top of the bundled design kit (neon-dark look, Anton / Permanent Marker / Inter / JetBrains Mono) and Chrome draws it to a PNG. Free, no account, and every word is exact — image AIs still misspell commands.
+- Design like a designer, not a template: an original composition each post (inline SVG diagram, terminal window, chart, before/after, flow, big numbers…), a strong contrast between one huge word and small text, hand-written notes for personality, generous but even spacing, everything readable on a phone. Inline SVG icons, never emoji.
+- Always render, open the PNG and fix what looks off (overflow, crowding, empty areas) before scheduling it.
+- Keep a recognisable look (same palette family and fonts every week) so people know it is you before reading. Save every design in `designs/` so the next ones can build on it.
+- Optional: with an image-AI key (Gemini or the free Cloudflare Workers AI) you can also add AI art (`linkedin_generate_image`, `image_prompt`) or full AI designs (`linkedin_make_ai_design`). Never required.
 
 ## Carousels that get swiped (use `linkedin_make_carousel`)
 - 6-12 slides. Slide 1 = the hook as a promise ("7 errores que…", "El sistema que uso para…") + a short subtitle. Slides 2..n-1 = one idea each: short title (≤ 8 words) + ≤ 25 words or 2-4 bullets. Last slide (kind `cta`) = the takeaway + a question, or "Guárdalo".

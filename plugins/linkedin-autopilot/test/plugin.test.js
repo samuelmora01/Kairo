@@ -694,3 +694,28 @@ test('free pictures: Cloudflare Workers AI is used when Gemini is missing or rej
     cf.close(); gem.close();
   }
 });
+
+test('HTML design: Claude\'s HTML is drawn to a 1080×1620 PNG with the kit, checked, and rendered from the queue', { skip: !require('../lib/htmldesign').findChrome() && 'no Chrome on this machine' }, async () => {
+  const hd = require('../lib/htmldesign');
+  const store = require('../lib/store');
+  const ig = require('../lib/imagegen');
+  const good = '<div class="bg"></div><div class="wrap"><h1><span class="a">Los errores de</span><span class="b">Git</span></h1><div class="cards"><div class="card"><div><div class="t">Uno</div><span class="cmd">git reflog</span></div></div></div></div>';
+  const r = hd.renderHtml({ html: good, output: path.join(home, 'media', 'html-a.png') });
+  assert.strictEqual(r.width, 1080);
+  assert.strictEqual(r.height, 1620);
+  assert.strictEqual(r.checks.fonts, 'loaded');
+  assert.ok(r.warnings.some((w) => /empty space/.test(w)), 'a half-empty design is flagged');
+  const bad = hd.renderHtml({ html: '<div style="position:absolute;top:1600px;left:20px;font-size:60px">Se sale del lienzo 🚀</div>', output: path.join(home, 'media', 'html-b.png') });
+  assert.ok(bad.warnings.some((w) => /outside the canvas/.test(w)), JSON.stringify(bad.warnings));
+  assert.ok(bad.warnings.some((w) => /Emoji/.test(w)));
+
+  // Queue item with render kind html: drawn by render-pending, file relative to the data folder.
+  fs.mkdirSync(path.join(store.dataDir(), 'designs'), { recursive: true });
+  fs.writeFileSync(path.join(store.dataDir(), 'designs', 'q.html'), good);
+  const q = store.addToQueue({ text: 'Post con diseño HTML', publish_at: new Date(Date.now() + 3 * 86400000).toISOString(), render: { kind: 'html', file: 'designs/q.html', output: 'media/q-design' } });
+  const rr = await ig.renderPending();
+  const res = rr.results.find((x) => x.id === q.id);
+  assert.ok(res && res.ok, JSON.stringify(rr));
+  assert.strictEqual(res.media, 'media/q-design.png');
+  assert.ok(fs.existsSync(path.join(store.dataDir(), 'media', 'q-design.png')));
+});

@@ -158,7 +158,7 @@ async function generateGemini(o) {
 
 /**
  * Render one design spec, generating its AI art first when it has `image_prompt`.
- * kind: poster | infographic | carousel. spec paths are relative to baseDir.
+ * kind: html (Claude's HTML design, spec {file|html}) | ai | poster | infographic | carousel. spec paths are relative to baseDir.
  * Returns the carousel/poster/infographic result plus `art` (generated files) and warnings.
  */
 async function renderDesign(kind, spec, { output, baseDir = process.cwd(), opts = {} } = {}) {
@@ -177,6 +177,12 @@ async function renderDesign(kind, spec, { output, baseDir = process.cwd(), opts 
       return null;
     }
   };
+  if (kind === 'html') {
+    // Claude's own HTML/CSS design, drawn by headless Chrome: free, exact text, no key.
+    const sp = typeof spec === 'string' ? { file: spec } : spec || {};
+    const r = require('./htmldesign').renderHtml({ html: sp.html, file: sp.file && path.resolve(baseDir, sp.file), baseDir, output: `${outBase}.png`, scale: sp.scale || opts.scale || 1 });
+    return { kind, image: r.image, art: [], checks: r.checks, warnings: r.warnings };
+  }
   if (kind === 'ai') {
     // Whole design drawn by the AI in the user's style, proofread; typos that survive → exact-text design.
     try {
@@ -226,7 +232,8 @@ async function renderPending({ dry = false, now = new Date() } = {}) {
       const output = r.output || `media/${String(item.publish_at || '').slice(0, 10) || 'post'}-${item.id}`;
       // Without a key, wait (the user may still add it) until 2 h before the post, then go without AI art.
       const wait = item.publish_at && new Date(item.publish_at) - now > 2 * 3600000;
-      const out = await renderDesign(r.kind || 'poster', r.spec || r.slides, { output, baseDir: dataDir, opts: { ...(r.opts || {}), require_art: wait } });
+      const spec = r.kind === 'html' ? { file: r.file, html: r.html, ...(r.spec || {}) } : r.spec || r.slides;
+      const out = await renderDesign(r.kind || 'poster', spec, { output, baseDir: dataDir, opts: { ...(r.opts || {}), require_art: wait } });
       const rel = (p) => path.relative(dataDir, p).split(path.sep).join('/');
       const patch = { render: { ...r, done: true, rendered_at: new Date().toISOString(), art: out.art.map(rel), warnings: out.warnings } };
       if (out.document) { patch.document = rel(out.document); patch.document_title = item.document_title || r.title || (r.spec && r.spec.title) || 'Carousel'; }
