@@ -32,6 +32,12 @@ Read, in this order, and obey them:
   show working; at most one experimental topic per week, labelled with tag `experimento`.
 - Times: `cli.js slots <n>` (timezone-aware, keeps the minimum gap). Leave ≥3 days after any post that
   is still getting traction.
+- Hour test (LinkedIn's export has dates but no times, so learn the best hour from your own posts):
+  while `cli.js report` → `by_hour_local` has fewer than 3 posts with metrics in each slot of the
+  settings, spread the week's posts across different slots (comparable topics), and tag each post
+  `hora-HHMM`. Once every slot has ≥ 3, put the winner first in the settings slots
+  (`linkedin_settings` / settings.json) and add a `works` lesson with the medians. Same idea for
+  weekdays: prefer the settings' day order, which the lessons keep up to date.
 - Format: whatever the lessons say wins. Every post gets an eye-catching visual that **you design as HTML**
   and the plugin draws with Chrome (free, no key, every word exact). Default: a tall single-image
   infographic, 1080×1620 — the format most creators' best posts use (cheat-sheets, steps, comparisons, tips).
