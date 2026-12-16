@@ -593,7 +593,7 @@ test('full AI design: proofread, typo sent back for correction, fallback to exac
     assert.match(p1.at(-1).text, /"Crea tu asistente especializado"/);
     assert.match(p1.at(-1).text, /ORIGINAL composition/);
     assert.match(p1.at(-1).text, /No mascot/);
-    assert.strictEqual(gens[0].body.generationConfig.imageConfig.aspectRatio, '4:5');
+    assert.strictEqual(gens[0].body.generationConfig.imageConfig.aspectRatio, '2:3');
     assert.match(gens[1].body.contents[0].parts.at(-1).text, /"especalizado" must read "especializado"/, 'correction round');
     assert.ok(!fs.existsSync(`${out}-v1.png`), 'drafts cleaned up');
 

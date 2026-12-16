@@ -37,7 +37,8 @@ Read, in this order, and obey them:
   make the files: give each post a `render` object and the cloud draws it. The exact words (titles,
   commands) are drawn by the plugin on top of the picture, so they are never misspelled — except in `ai`
   designs, which are proofread and corrected automatically. Pick the kind:
-  - `ai` (DEFAULT for single-image posts: cheat-sheets, steps, comparisons, tips): the whole infographic is
+  - `ai` (DEFAULT for every post unless the lessons say otherwise — a tall single-image infographic is the
+    format most creators' best posts use; cheat-sheets, steps, comparisons, tips): the whole infographic is
     drawn by the image model, rich and polished like the examples in `data/brand/style-*` — those are only
     examples of the quality level, never a template: every post is an original composition.
     `{ "kind": "ai", "spec": { "layout": "steps|grid|versus|poster", "title", "highlight": "key word(s)",

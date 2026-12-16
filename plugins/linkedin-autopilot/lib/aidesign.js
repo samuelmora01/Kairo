@@ -51,7 +51,7 @@ function buildDesignPrompt(spec, brand) {
   const layout = LAYOUTS[spec.layout || (spec.left ? 'versus' : spec.items && spec.items.length ? 'steps' : 'poster')] || LAYOUTS.steps;
   const q = (s) => `"${s}"`;
   const lines = [
-    'Design a vertical 4:5 LinkedIn infographic in Spanish.',
+    `Design a tall vertical ${spec.aspect_ratio || '2:3'} LinkedIn infographic in Spanish: dense, rich and polished, many small visual elements, readable on a phone.`,
     `Style: ${brand.style}`,
     spec.palette ? '' : `Colours: ${brand.palette}.`,
     brand.style_images && brand.style_images.length ? 'The attached designs are only examples of the quality level and richness wanted. Create an ORIGINAL composition for this topic: do not copy their layout, characters, text, logos or colours literally.' : '',
@@ -119,7 +119,7 @@ async function makeAiDesign(spec, { output, attempts = 3, model } = {}) {
   for (let i = 1; i <= attempts; i++) {
     let img;
     try {
-      img = await generateImage({ prompt, raw: true, references: editFrom ? [editFrom] : refs, output: `${base}-v${i}.png`, aspect_ratio: '4:5', model: useModel });
+      img = await generateImage({ prompt, raw: true, references: editFrom ? [editFrom] : refs, output: `${base}-v${i}.png`, aspect_ratio: spec.aspect_ratio || require('./planner').settings().ai_aspect_ratio || '2:3', model: useModel });
     } catch (e) {
       if (e.status === 404 && useModel !== require('./imagegen').DEFAULT_MODEL) { useModel = require('./imagegen').DEFAULT_MODEL; i--; continue; }
       throw e;

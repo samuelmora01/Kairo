@@ -1,6 +1,6 @@
 {
   "name": "linkedin-autopilot",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "description": "Claude Code plugin: write, schedule and publish posts on your personal LinkedIn profile with the official API. Zero dependencies.",
   "license": "MIT",
   "private": true,
