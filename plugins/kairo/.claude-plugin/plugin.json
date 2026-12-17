@@ -1,0 +1,57 @@
+{
+  "name": "kairo",
+  "displayName": "Kairo — your LinkedIn on autopilot",
+  "version": "0.18.0",
+  "description": "Your LinkedIn on autopilot, for any profession: writes about your trade in your voice, designs each post in a style that fits it, scores drafts for reach, publishes at the best slots with the official API, and finds jobs on LinkedIn Jobs with a specific letter for each offer. Free, zero dependencies.",
+  "author": {
+    "name": "samuelmora01",
+    "url": "https://github.com/samuelmora01"
+  },
+  "homepage": "https://github.com/samuelmora01/kairo",
+  "repository": "https://github.com/samuelmora01/kairo",
+  "license": "MIT",
+  "keywords": [
+    "linkedin",
+    "social-media",
+    "personal-brand",
+    "scheduler",
+    "mcp",
+    "content",
+    "jobs"
+  ],
+  "userConfig": {
+    "client_id": {
+      "type": "string",
+      "title": "LinkedIn Client ID",
+      "description": "Optional, advanced: leave empty and use /kairo:linkedin instead. Only for the classic OAuth login (app → Auth tab).",
+      "required": false
+    },
+    "client_secret": {
+      "type": "string",
+      "title": "LinkedIn Client Secret",
+      "description": "Optional, advanced: only with Client ID. Stored in Claude Code's credential store.",
+      "sensitive": true,
+      "required": false
+    },
+    "access_token": {
+      "type": "string",
+      "title": "Access token (optional)",
+      "description": "Optional: leave empty — /kairo:linkedin saves your token for you.",
+      "sensitive": true,
+      "required": false
+    }
+  },
+  "mcpServers": {
+    "linkedin": {
+      "command": "node",
+      "args": [
+        "${CLAUDE_PLUGIN_ROOT}/server.js"
+      ],
+      "env": {
+        "LINKEDIN_CLIENT_ID": "${user_config.client_id}",
+        "LINKEDIN_CLIENT_SECRET": "${user_config.client_secret}",
+        "LINKEDIN_ACCESS_TOKEN": "${user_config.access_token}"
+      }
+    }
+  }
+}

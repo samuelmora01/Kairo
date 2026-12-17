@@ -1,4 +1,0 @@
-#!/usr/bin/env sh
-# CLI entry point (Claude Code adds this bin/ folder to PATH while the plugin is enabled).
-DIR="$(cd "$(dirname "$0")/.." && pwd)"
-exec node "$DIR/cli.js" "$@"
