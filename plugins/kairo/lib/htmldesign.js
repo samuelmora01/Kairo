@@ -77,7 +77,7 @@ function findChrome() {
 }
 
 // Runs in the page: what sticks out of the canvas or of its box, emoji, empty space.
-const PROBE = `<script>(function(){function go(){try{var W=${W},H=${H},bad=[],bottom=0,emoji=[];
+const PROBE = `<script>(function(){function go(){try{var W=window.__W||${W},H=window.__H||${H},bad=[],bottom=0,emoji=[];
 var re=/\\p{Emoji_Presentation}|[\\u{1F300}-\\u{1FAFF}]/u;
 var all=document.body.querySelectorAll('*');
 for(var i=0;i<all.length;i++){var el=all[i];if(el.closest('svg')&&el.tagName.toLowerCase()!=='svg')continue;
@@ -99,7 +99,7 @@ window.addEventListener('load',function(){(document.fonts&&document.fonts.ready|
  * classes). A whole document keeps its own markup and gets the kit first in <head>
  * unless it has data-kit="none" on <html>. Relative paths resolve against baseDir.
  */
-function buildPage(html, { baseDir = process.cwd(), probe = false, style } = {}) {
+function buildPage(html, { baseDir = process.cwd(), probe = false, style, width = W, height = H } = {}) {
   const base = `<base href="${pathToFileURL(path.resolve(baseDir)).href}/">`;
   const st = styleOf(html, style);
   const kit = `<link rel="stylesheet" href="${pathToFileURL(KIT_CSS).href}">${st ? `<link rel="stylesheet" href="${pathToFileURL(path.join(STYLES_DIR, `${st}.css`)).href}">` : ''}`;
@@ -112,7 +112,7 @@ function buildPage(html, { baseDir = process.cwd(), probe = false, style } = {})
   } else {
     page = `<!DOCTYPE html><html><head><meta charset="utf-8">${base}${kit}</head><body>${html}</body></html>`;
   }
-  if (probe) page = /<\/body>/i.test(page) ? page.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${PROBE}</body>`) : page + PROBE;
+  if (probe) { const pr = `<script>window.__W=${Number(width)};window.__H=${Number(height)};</script>${PROBE}`; page = /<\/body>/i.test(page) ? page.replace(/<\/body>(?![\s\S]*<\/body>)/i, `${pr}</body>`) : page + pr; }
   return page;
 }
 
@@ -157,7 +157,7 @@ function renderHtml({ html, file, output, baseDir, width = W, height = H, scale 
     if (!fs.existsSync(out)) throw new Error('Chrome did not write the picture.');
     if (check) {
       const probe = path.join(tmp, 'probe.html');
-      fs.writeFileSync(probe, buildPage(html, { baseDir, probe: true, style }));
+      fs.writeFileSync(probe, buildPage(html, { baseDir, probe: true, style, width, height }));
       try {
         const dom = run(['--dump-dom', pathToFileURL(probe).href]);
         const m = dom.match(/LAPM:([A-Za-z0-9+/=]+)/);

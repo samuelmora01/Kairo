@@ -1,6 +1,6 @@
 {
   "name": "kairo",
-  "version": "0.18.0",
+  "version": "0.18.1",
   "description": "Claude Code plugin: your LinkedIn on autopilot — posts adapted to your profession, published with the official API, and job search on LinkedIn Jobs. Zero dependencies.",
   "license": "MIT",
   "private": true,
