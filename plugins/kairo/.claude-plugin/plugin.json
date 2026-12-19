@@ -1,7 +1,7 @@
 {
   "name": "kairo",
   "displayName": "Kairo — your LinkedIn on autopilot",
-  "version": "0.18.1",
+  "version": "0.18.2",
   "description": "Your LinkedIn on autopilot, for any profession: writes about your trade in your voice, designs each post in a style that fits it, scores drafts for reach, publishes at the best slots with the official API, and finds jobs on LinkedIn Jobs with a specific letter for each offer. Free, zero dependencies.",
   "author": {
     "name": "samuelmora01",

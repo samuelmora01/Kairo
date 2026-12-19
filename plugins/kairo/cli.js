@@ -130,7 +130,7 @@ async function main() {
     case 'publish-due': {
       const r = await publishDue();
       print(r);
-      if (r.results.some((x) => !x.ok && !x.will_retry)) process.exitCode = 1;
+      if (r.results.some((x) => !x.ok && !x.will_retry && !x.rescheduled_to)) process.exitCode = 1;
       return;
     }
     case 'cron':
